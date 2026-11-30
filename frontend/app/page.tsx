@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect,useState } from "react";
 import { useRouter } from "next/navigation";
 
 const projects = [
@@ -211,380 +211,620 @@ function getTaskStatusClass(status: string) {
 }
 
 function ProjectsPage() {
-	const [projects, setProjects] = useState([
-		{
-			id: 1,
-			name: "Website Redesign",
-			description: "Redesign the company website and improve user experience.",
-			status: "In Progress",
-			priority: "High",
-			progress: 75,
-		},
-		{
-			id: 2,
-			name: "Mobile Application",
-			description: "Develop a new mobile application for customers.",
-			status: "In Progress",
-			priority: "Medium",
-			progress: 45,
-		},
-		{
-			id: 3,
-			name: "Marketing Campaign",
-			description: "Plan and execute the upcoming marketing campaign.",
-			status: "Completed",
-			priority: "Low",
-			progress: 100,
-		},
-	]);
+    type Project = {
+        id: number;
+        name: string;
+        description: string;
+        status: string;
+        priority: string;
+        progress: number;
+    };
 
-	const [showForm, setShowForm] = useState(false);
-	const [name, setName] = useState("");
-	const [description, setDescription] = useState("");
-	const [priority, setPriority] = useState("Medium");
+    const [projects, setProjects] = useState<Project[]>([]);
+    const [showForm, setShowForm] = useState(false);
+    const [editingId, setEditingId] = useState<number | null>(null);
 
-	function createProject(e: React.FormEvent<HTMLFormElement>) {
-		e.preventDefault();
+    const [name, setName] = useState("");
+    const [description, setDescription] = useState("");
+    const [priority, setPriority] = useState("Medium");
 
-		if (!name.trim()) return;
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
 
-		setProjects((previous) => [
-			...previous,
-			{
-				id: Date.now(),
-				name,
-				description,
-				status: "Not Started",
-				priority,
-				progress: 0,
-			},
-		]);
+    async function loadProjects() {
+        try {
 
-		setName("");
-		setDescription("");
-		setPriority("Medium");
-		setShowForm(false);
-	}
+            const response = await fetch("/api/projects");
+            const data = await response.json();
 
-	return (
-		<div className="mx-auto max-w-7xl space-y-7 p-5 sm:p-8">
-			<div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-				<div>
-					<h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">
-						Projects
-					</h1>
-					<p className="mt-2 text-sm text-gray-500">
-						Manage and track all your workspace projects.
-					</p>
-				</div>
-
-				<button
-					onClick={() => setShowForm(!showForm)}
-					className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700"
-				>
-					+ Create Project
-				</button>
-			</div>
-
-			{showForm && (
-				<form
-					onSubmit={createProject}
-					className="space-y-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
-				>
-					<h2 className="text-lg font-bold text-gray-900">
-						Create New Project
-					</h2>
-
-					<div>
-						<label className="mb-2 block text-sm font-medium text-gray-700">
-							Project Name
-						</label>
-						<input
-							required
-							value={name}
-							onChange={(e) => setName(e.target.value)}
-							placeholder="Enter project name"
-							className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-indigo-500"
-						/>
-					</div>
-
-					<div>
-						<label className="mb-2 block text-sm font-medium text-gray-700">
-							Description
-						</label>
-						<textarea
-							value={description}
-							onChange={(e) => setDescription(e.target.value)}
-							placeholder="Describe your project"
-							rows={3}
-							className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-indigo-500"
-						/>
-					</div>
-
-					<div>
-						<label className="mb-2 block text-sm font-medium text-gray-700">
-							Priority
-						</label>
-						<select
-							value={priority}
-							onChange={(e) => setPriority(e.target.value)}
-							className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm"
-						>
-							<option>Low</option>
-							<option>Medium</option>
-							<option>High</option>
-						</select>
-					</div>
-
-					<div className="flex gap-3">
-						<button
-							type="submit"
-							className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700"
-						>
-							Save Project
-						</button>
-						<button
-							type="button"
-							onClick={() => setShowForm(false)}
-							className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-600"
-						>
-							Cancel
-						</button>
-					</div>
-				</form>
-			)}
-
-			<div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-				<div className="rounded-2xl border border-gray-200 bg-white p-5">
-					<p className="text-sm text-gray-500">Total Projects</p>
-					<h2 className="mt-2 text-3xl font-bold text-gray-900">
-						{projects.length}
-					</h2>
-				</div>
-
-				<div className="rounded-2xl border border-gray-200 bg-white p-5">
-					<p className="text-sm text-gray-500">In Progress</p>
-					<h2 className="mt-2 text-3xl font-bold text-blue-600">
-						{projects.filter((p) => p.status === "In Progress").length}
-					</h2>
-				</div>
-
-				<div className="rounded-2xl border border-gray-200 bg-white p-5">
-					<p className="text-sm text-gray-500">Completed</p>
-					<h2 className="mt-2 text-3xl font-bold text-green-600">
-						{projects.filter((p) => p.status === "Completed").length}
-					</h2>
-				</div>
-			</div>
-
-			<div className="rounded-2xl border border-gray-200 bg-white">
-				<div className="border-b border-gray-100 p-5">
-					<h2 className="font-bold text-gray-900">All Projects</h2>
-					<p className="mt-1 text-sm text-gray-500">
-						Your workspace project overview.
-					</p>
-				</div>
-
-				<div className="divide-y divide-gray-100">
-					{projects.map((project) => (
-						<div
-							key={project.id}
-							className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center"
-						>
-							<div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-lg font-bold text-indigo-700">
-								{project.name.charAt(0)}
-							</div>
-
-							<div className="min-w-0 flex-1">
-								<h3 className="font-semibold text-gray-900">
-									{project.name}
-								</h3>
-								<p className="mt-1 text-sm text-gray-500">
-									{project.description}
-								</p>
-
-								<div className="mt-3 h-2 overflow-hidden rounded-full bg-gray-100">
-									<div
-										className="h-full rounded-full bg-indigo-500"
-										style={{ width: `${project.progress}%` }}
-									/>
-								</div>
-								<p className="mt-1 text-xs text-gray-500">
-									{project.progress}% completed
-								</p>
-							</div>
-
-							<div className="flex items-center gap-3">
-								<span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-									{project.priority}
-								</span>
-								<span
-									className={`rounded-full px-3 py-1 text-xs font-semibold ${getTaskStatusClass(
-										project.status
-									)}`}
-								>
-									{project.status}
-								</span>
-							</div>
-						</div>
-					))}
-				</div>
-			</div>
-		</div>
-	);
-}
-function MyTasksPage() {
-  const [filter, setFilter] = useState("All");
-
-  const [tasks, setTasks] = useState([
-    {
-      id: 1,
-      title: "Complete homepage design",
-      project: "Website Redesign",
-      priority: "High",
-      status: "In Progress",
-    },
-    {
-      id: 2,
-      title: "Fix authentication issues",
-      project: "Mobile Application",
-      priority: "High",
-      status: "Pending",
-    },
-    {
-      id: 3,
-      title: "Review marketing strategy",
-      project: "Marketing Campaign",
-      priority: "Medium",
-      status: "Completed",
-    },
-    {
-      id: 4,
-      title: "Update dashboard components",
-      project: "Website Redesign",
-      priority: "Medium",
-      status: "In Progress",
-    },
-    {
-      id: 5,
-      title: "Prepare project documentation",
-      project: "Mobile Application",
-      priority: "Low",
-      status: "Pending",
-    },
-  ]);
-
-  const filters = ["All", "Pending", "In Progress", "Completed"];
-
-  const filteredTasks =
-    filter === "All"
-      ? tasks
-      : tasks.filter((task) => task.status === filter);
-
-  function updateStatus(id: number) {
-    setTasks((previous) =>
-      previous.map((task) =>
-        task.id === id
-          ? {
-              ...task,
-              status:
-                task.status === "Completed" ? "Pending" : "Completed",
+            if (!response.ok) {
+                throw new Error(data.error || "Unable to load projects.");
             }
-          : task
-      )
-    );
-  }
 
-  return (
-    <div className="mx-auto max-w-7xl space-y-7 p-5 sm:p-8">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">My Tasks</h1>
-        <p className="mt-2 text-sm text-gray-500">
-          Manage your assigned tasks and track your progress.
-        </p>
-      </div>
+            setProjects(data.projects);
+        } catch (err) {
+            setError(
+                err instanceof Error ? err.message : "Something went wrong."
+            );
+        } finally {
+            setLoading(false);
+        }
+    }
 
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-        <div className="rounded-2xl border bg-white p-5">
-          <p className="text-sm text-gray-500">Total Tasks</p>
-          <h2 className="mt-2 text-3xl font-bold">{tasks.length}</h2>
-        </div>
+    useEffect(() => {
+    let cancelled = false;
 
-        <div className="rounded-2xl border bg-white p-5">
-          <p className="text-sm text-gray-500">Pending Tasks</p>
-          <h2 className="mt-2 text-3xl font-bold text-orange-500">
-            {tasks.filter((t) => t.status === "Pending").length}
-          </h2>
-        </div>
+    async function fetchProjects() {
+        try {
+            const response = await fetch("/api/projects");
+            const data = await response.json();
 
-        <div className="rounded-2xl border bg-white p-5">
-          <p className="text-sm text-gray-500">Completed Tasks</p>
-          <h2 className="mt-2 text-3xl font-bold text-green-600">
-            {tasks.filter((t) => t.status === "Completed").length}
-          </h2>
-        </div>
-      </div>
+            if (!response.ok) {
+                throw new Error(data.error || "Unable to load projects.");
+            }
 
-      <div className="rounded-2xl border border-gray-200 bg-white">
-        <div className="flex flex-wrap gap-2 border-b p-5">
-          {filters.map((item) => (
-            <button
-              key={item}
-              onClick={() => setFilter(item)}
-              className={`rounded-lg px-4 py-2 text-sm font-medium ${
-                filter === item
-                  ? "bg-indigo-600 text-white"
-                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-              }`}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
+            if (!cancelled) {
+                setProjects(data.projects);
+                setError("");
+            }
+        } catch (err) {
+            if (!cancelled) {
+                setError(
+                    err instanceof Error
+                        ? err.message
+                        : "Something went wrong."
+                );
+            }
+        } finally {
+            if (!cancelled) {
+                setLoading(false);
+            }
+        }
+    }
 
-        <div className="divide-y divide-gray-100">
-          {filteredTasks.map((task) => (
-            <div
-              key={task.id}
-              className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
-            >
-              <div>
-                <h3 className="font-semibold text-gray-900">
-                  {task.title}
-                </h3>
-                <p className="mt-1 text-sm text-gray-500">
-                  {task.project}
-                </p>
-              </div>
+    fetchProjects();
 
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">
-                  {task.priority}
-                </span>
+    return () => {
+        cancelled = true;
+    };
+}, []);
 
-                <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-                  {task.status}
-                </span>
+    function resetForm() {
+        setName("");
+        setDescription("");
+        setPriority("Medium");
+        setEditingId(null);
+        setShowForm(false);
+        setError("");
+    }
+
+    function editProject(project: Project) {
+        setEditingId(project.id);
+        setName(project.name);
+        setDescription(project.description);
+        setPriority(project.priority);
+        setShowForm(true);
+        setError("");
+    }
+
+    async function saveProject(e: React.FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+
+        if (!name.trim()) {
+            setError("Project name is required.");
+            return;
+        }
+
+        try {
+            setSaving(true);
+            setError("");
+
+            const url = editingId
+                ? `/api/projects/${editingId}`
+                : "/api/projects";
+
+            const response = await fetch(url, {
+                method: editingId ? "PATCH" : "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    name,
+                    description,
+                    priority,
+                }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Unable to save project.");
+            }
+
+            resetForm();
+            await loadProjects();
+        } catch (err) {
+            setError(
+                err instanceof Error ? err.message : "Something went wrong."
+            );
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function deleteProject(id: number) {
+        const confirmed = window.confirm(
+            "Are you sure you want to delete this project?"
+        );
+
+        if (!confirmed) return;
+
+        try {
+            setError("");
+
+            const response = await fetch(`/api/projects/${id}`, {
+                method: "DELETE",
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Unable to delete project.");
+            }
+
+            await loadProjects();
+        } catch (err) {
+            setError(
+                err instanceof Error ? err.message : "Something went wrong."
+            );
+        }
+    }
+
+    return (
+        <div className="mx-auto max-w-7xl space-y-7 p-5 sm:p-8">
+
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">
+                        Projects
+                    </h1>
+                    <p className="mt-2 text-sm text-gray-500">
+                        Manage and track all your workspace projects.
+                    </p>
+                </div>
 
                 <button
-                  onClick={() => updateStatus(task.id)}
-                  className="rounded-lg bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                    onClick={() => {
+                        if (showForm) {
+                            resetForm();
+                        } else {
+                            setShowForm(true);
+                            setEditingId(null);
+                            setError("");
+                        }
+                    }}
+                    className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700"
                 >
-                  {task.status === "Completed" ? "Undo" : "Complete"}
+                    + Create Project
                 </button>
-              </div>
             </div>
-          ))}
 
-          {filteredTasks.length === 0 && (
-            <p className="p-8 text-center text-gray-500">
-              No tasks found.
-            </p>
-          )}
+            {error && (
+                <div
+                    role="alert"
+                    className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                >
+                    {error}
+                </div>
+            )}
+
+            {showForm && (
+                <form
+                    onSubmit={saveProject}
+                    className="space-y-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
+                >
+                    <h2 className="text-lg font-bold text-gray-900">
+                        {editingId ? "Edit Project" : "Create New Project"}
+                    </h2>
+
+                    <div>
+                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                            Project Name
+                        </label>
+                        <input
+                            required
+                            maxLength={100}
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder="Enter project name"
+                            className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-indigo-500"
+                        />
+                    </div>
+
+                    <div>
+                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                            Description
+                        </label>
+                        <textarea
+                            maxLength={500}
+                            value={description}
+                            onChange={(e) => setDescription(e.target.value)}
+                            placeholder="Describe your project"
+                            rows={3}
+                            className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-indigo-500"
+                        />
+                    </div>
+
+                    <div>
+                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                            Priority
+                        </label>
+                        <select
+                            value={priority}
+                            onChange={(e) => setPriority(e.target.value)}
+                            className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm"
+                        >
+                            <option>Low</option>
+                            <option>Medium</option>
+                            <option>High</option>
+                        </select>
+                    </div>
+
+                    <div className="flex gap-3">
+                        <button
+                            type="submit"
+                            disabled={saving}
+                            className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                        >
+                            {saving
+                                ? "Saving..."
+                                : editingId
+                                    ? "Update Project"
+                                    : "Save Project"}
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={resetForm}
+                            className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-600"
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+            )}
+
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+                <div className="rounded-2xl border border-gray-200 bg-white p-5">
+                    <p className="text-sm text-gray-500">Total Projects</p>
+                    <h2 className="mt-2 text-3xl font-bold text-gray-900">
+                        {projects.length}
+                    </h2>
+                </div>
+
+                <div className="rounded-2xl border border-gray-200 bg-white p-5">
+                    <p className="text-sm text-gray-500">In Progress</p>
+                    <h2 className="mt-2 text-3xl font-bold text-blue-600">
+                        {projects.filter(
+                            (p) => p.status === "In Progress"
+                        ).length}
+                    </h2>
+                </div>
+
+                <div className="rounded-2xl border border-gray-200 bg-white p-5">
+                    <p className="text-sm text-gray-500">Completed</p>
+                    <h2 className="mt-2 text-3xl font-bold text-green-600">
+                        {projects.filter(
+                            (p) => p.status === "Completed"
+                        ).length}
+                    </h2>
+                </div>
+            </div>
+
+            <div className="rounded-2xl border border-gray-200 bg-white">
+                <div className="border-b border-gray-100 p-5">
+                    <h2 className="font-bold text-gray-900">All Projects</h2>
+                    <p className="mt-1 text-sm text-gray-500">
+                        Your workspace project overview.
+                    </p>
+                </div>
+
+                <div className="divide-y divide-gray-100">
+
+                    {loading ? (
+                        <p className="p-8 text-center text-gray-500">
+                            Loading projects...
+                        </p>
+                    ) : projects.length === 0 ? (
+                        <p className="p-8 text-center text-gray-500">
+                            No projects found. Create your first project.
+                        </p>
+                    ) : (
+                        projects.map((project) => (
+                            <div
+                                key={project.id}
+                                className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center"
+                            >
+                                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-lg font-bold text-indigo-700">
+                                    {project.name.charAt(0)}
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                    <h3 className="font-semibold text-gray-900">
+                                        {project.name}
+                                    </h3>
+
+                                    <p className="mt-1 text-sm text-gray-500">
+                                        {project.description}
+                                    </p>
+
+                                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-gray-100">
+                                        <div
+                                            className="h-full rounded-full bg-indigo-500"
+                                            style={{
+                                                width: `${project.progress}%`,
+                                            }}
+                                        />
+                                    </div>
+
+                                    <p className="mt-1 text-xs text-gray-500">
+                                        {project.progress}% completed
+                                    </p>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+                                        {project.priority}
+                                    </span>
+
+                                    <span
+                                        className={`rounded-full px-3 py-1 text-xs font-semibold ${getTaskStatusClass(
+                                            project.status
+                                        )}`}
+                                    >
+                                        {project.status}
+                                    </span>
+
+                                    <button
+                                        onClick={() => editProject(project)}
+                                        className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                                    >
+                                        Edit
+                                    </button>
+
+                                    <button
+                                        onClick={() => deleteProject(project.id)}
+                                        className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+                                    >
+                                        Delete
+                                    </button>
+                                </div>
+                            </div>
+                        ))
+                    )}
+
+                </div>
+            </div>
         </div>
-      </div>
-    </div>
-  );
+    );
+}
+
+function MyTasksPage() {
+    type Task = {
+        id: number;
+        title: string;
+        project: string;
+        priority: string;
+        status: string;
+    };
+
+    const [filter, setFilter] = useState("All");
+    const [tasks, setTasks] = useState<Task[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    const filters = ["All", "Pending", "In Progress", "Completed"];
+
+    async function loadTasks() {
+        try {
+
+            const response = await fetch("/api/tasks");
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Unable to load tasks.");
+            }
+
+            setTasks(data.tasks);
+        } catch (err) {
+            setError(
+                err instanceof Error ? err.message : "Something went wrong."
+            );
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    useEffect(() => {
+    let cancelled = false;
+
+    async function fetchTasks() {
+        try {
+            const response = await fetch("/api/tasks");
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Unable to load tasks.");
+            }
+
+            if (!cancelled) {
+                setTasks(data.tasks);
+                setError("");
+            }
+        } catch (err) {
+            if (!cancelled) {
+                setError(
+                    err instanceof Error
+                        ? err.message
+                        : "Something went wrong."
+                );
+            }
+        } finally {
+            if (!cancelled) {
+                setLoading(false);
+            }
+        }
+    }
+
+    fetchTasks();
+
+    return () => {
+        cancelled = true;
+    };
+}, []);
+
+    async function updateStatus(id: number, currentStatus: string) {
+        const newStatus =
+            currentStatus === "Completed" ? "Pending" : "Completed";
+
+        try {
+            setError("");
+
+            const response = await fetch(`/api/tasks/${id}`, {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ status: newStatus }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Unable to update task.");
+            }
+
+            await loadTasks();
+        } catch (err) {
+            setError(
+                err instanceof Error ? err.message : "Something went wrong."
+            );
+        }
+    }
+
+    const filteredTasks =
+        filter === "All"
+            ? tasks
+            : tasks.filter((task) => task.status === filter);
+
+    return (
+        <div className="mx-auto max-w-7xl space-y-7 p-5 sm:p-8">
+            <div>
+                <h1 className="text-3xl font-bold text-gray-900">My Tasks</h1>
+                <p className="mt-2 text-sm text-gray-500">
+                    Manage your assigned tasks and track your progress.
+                </p>
+            </div>
+
+            {error && (
+                <div
+                    role="alert"
+                    className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                >
+                    {error}
+                </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+                <div className="rounded-2xl border bg-white p-5">
+                    <p className="text-sm text-gray-500">Total Tasks</p>
+                    <h2 className="mt-2 text-3xl font-bold">{tasks.length}</h2>
+                </div>
+
+                <div className="rounded-2xl border bg-white p-5">
+                    <p className="text-sm text-gray-500">Pending Tasks</p>
+                    <h2 className="mt-2 text-3xl font-bold text-orange-500">
+                        {tasks.filter((t) => t.status === "Pending").length}
+                    </h2>
+                </div>
+
+                <div className="rounded-2xl border bg-white p-5">
+                    <p className="text-sm text-gray-500">Completed Tasks</p>
+                    <h2 className="mt-2 text-3xl font-bold text-green-600">
+                        {tasks.filter((t) => t.status === "Completed").length}
+                    </h2>
+                </div>
+            </div>
+
+            <div className="rounded-2xl border border-gray-200 bg-white">
+                <div className="flex flex-wrap gap-2 border-b p-5">
+                    {filters.map((item) => (
+                        <button
+                            key={item}
+                            onClick={() => setFilter(item)}
+                            className={`rounded-lg px-4 py-2 text-sm font-medium ${
+                                filter === item
+                                    ? "bg-indigo-600 text-white"
+                                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                            }`}
+                        >
+                            {item}
+                        </button>
+                    ))}
+                </div>
+
+                <div className="divide-y divide-gray-100">
+                    {loading ? (
+                        <p className="p-8 text-center text-gray-500">
+                            Loading tasks...
+                        </p>
+                    ) : filteredTasks.length === 0 ? (
+                        <p className="p-8 text-center text-gray-500">
+                            No tasks found.
+                        </p>
+                    ) : (
+                        filteredTasks.map((task) => (
+                            <div
+                                key={task.id}
+                                className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
+                            >
+                                <div>
+                                    <h3 className="font-semibold text-gray-900">
+                                        {task.title}
+                                    </h3>
+                                    <p className="mt-1 text-sm text-gray-500">
+                                        {task.project}
+                                    </p>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">
+                                        {task.priority}
+                                    </span>
+
+                                    <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                                        {task.status}
+                                    </span>
+
+                                    <button
+                                        onClick={() =>
+                                            updateStatus(task.id, task.status)
+                                        }
+                                        className="rounded-lg bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                                    >
+                                        {task.status === "Completed"
+                                            ? "Undo"
+                                            : "Complete"}
+                                    </button>
+                                </div>
+                            </div>
+                        ))
+                    )}
+                </div>
+            </div>
+        </div>
+    );
 }
 function TeamPage() {
   const [members, setMembers] = useState([
@@ -1174,7 +1414,7 @@ export function Home({
 ) : active === "Calendar" ? (
   <CalendarPage />
 ) : active === "Settings" ? (
-  <SettingsPage /> 
+  <SettingsPage />
 ) : (
   <div className="mx-auto max-w-7xl space-y-8 p-5 sm:p-8">
           {/* Welcome */}
@@ -1395,8 +1635,8 @@ export function Home({
             <p>Manage your work. Empower your team.</p>
           </footer>
         </div> ) }
-      </main> 
-    </div> 
+      </main>
+    </div>
   );
 }
 export default function Page() {
