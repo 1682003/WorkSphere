@@ -1,5 +1,14 @@
 import { Home } from "../page";
+import { requireRole } from "../../lib/auth";
 
-export default function Team() {
+export const instant = false;
+
+export default async function Team() {
+  await requireRole([
+    "platform_admin",
+    "organization_owner",
+    "project_manager",
+  ]);
+
   return <Home initialActive="Team" />;
 }

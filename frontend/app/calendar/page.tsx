@@ -1,5 +1,9 @@
 import { Home } from "../page";
+import { requireUser } from "../../lib/auth";
 
-export default function Calendar() {
+export const instant = false;
+
+export default async function Calendar() {
+  await requireUser();
   return <Home initialActive="Calendar" />;
 }

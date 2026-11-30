@@ -1056,7 +1056,22 @@ export function Home({
 }) {
   const router = useRouter();
   const [active] = useState(initialActive);
+  async function handleLogout() {
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+      });
 
+      if (response.ok) {
+        router.replace("/login");
+        router.refresh();
+      } else {
+        alert("Logout failed. Please try again.");
+      }
+    } catch {
+      alert("Something went wrong. Please try again.");
+    }
+  }
   function setActive(value: string) {
     const routes: Record<string, string> = {
       Overview: "/dashboard",
@@ -1141,9 +1156,12 @@ export function Home({
               <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-red-500" />
             </button>
 
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-700">
-              AM
-            </div>
+            <button
+  onClick={handleLogout}
+  className="rounded-xl border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+>
+  Logout
+</button>
           </div>
         </header>
 

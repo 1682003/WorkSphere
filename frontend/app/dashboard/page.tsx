@@ -1,5 +1,9 @@
 import { Home } from "../page";
+import { requireUser } from "../../lib/auth";
 
-export default function Dashboard() {
+export const instant = false;
+
+export default async function Dashboard() {
+  await requireUser();
   return <Home initialActive="Overview" />;
 }

@@ -1,5 +1,13 @@
 import { Home } from "../page";
+import { requireRole } from "../../lib/auth";
 
-export default function Settings() {
+export const instant = false;
+
+export default async function Settings() {
+  await requireRole([
+    "platform_admin",
+    "organization_owner",
+  ]);
+
   return <Home initialActive="Settings" />;
 }
