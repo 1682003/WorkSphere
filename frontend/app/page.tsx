@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 const projects = [
 	{
@@ -1048,8 +1049,26 @@ function SettingsPage() {
     </div>
   );
 }
-export default function Home() {
-  const [active, setActive] = useState("Overview");
+export function Home({
+  initialActive = "Overview",
+}: {
+  initialActive?: string;
+}) {
+  const router = useRouter();
+  const [active] = useState(initialActive);
+
+  function setActive(value: string) {
+    const routes: Record<string, string> = {
+      Overview: "/dashboard",
+      Projects: "/projects",
+      "My Tasks": "/tasks",
+      Team: "/team",
+      Calendar: "/calendar",
+      Settings: "/settings",
+    };
+
+    router.push(routes[value] || "/dashboard");
+  }
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [tasks, setTasks] = useState(initialTasks);
@@ -1361,4 +1380,7 @@ export default function Home() {
       </main> 
     </div> 
   );
+}
+export default function Page() {
+  return <Home initialActive="Overview" />;
 }
