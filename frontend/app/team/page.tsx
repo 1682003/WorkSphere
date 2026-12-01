@@ -1,4 +1,4 @@
-import { Home } from "../page";
+import { Home } from "../../components/home";
 import { requireRole } from "../../lib/auth";
 
 export const instant = false;
