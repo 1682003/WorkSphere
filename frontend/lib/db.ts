@@ -44,6 +44,18 @@ db.exec(`
     );
 `);
 
+// Safely add assignment support to existing databases.
+const taskColumns = db
+    .prepare("PRAGMA table_info(tasks)")
+    .all() as Array<{ name: string }>;
+
+if (!taskColumns.some((column) => column.name === "assigned_to")) {
+    db.exec(`
+        ALTER TABLE tasks
+        ADD COLUMN assigned_to TEXT DEFAULT NULL
+    `);
+}
+
 const projectCount = db
     .prepare("SELECT COUNT(*) AS count FROM projects")
     .get() as { count: number };

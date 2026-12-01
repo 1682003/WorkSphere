@@ -167,3 +167,11 @@ export async function requireRole(
 
   return user;
 }
+export function getAssignableMembers(): AuthUser[] {
+  return Object.entries(getAccounts())
+    .filter(([, account]) => account.role === "member")
+    .map(([email, account]) => ({
+      email,
+      role: account.role,
+    }));
+}

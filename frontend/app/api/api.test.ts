@@ -7,6 +7,10 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   run: vi.fn(),
   prepare: vi.fn(),
+  currentUser: {
+    email: "manager@worksphere.local",
+    role: "project_manager",
+  },
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -15,6 +19,15 @@ vi.mock("@/lib/db", () => ({
 
 vi.mock("@/lib/api-guard", () => ({
   apiGuard: mocks.apiGuard,
+}));
+vi.mock("@/lib/auth", () => ({
+  getCurrentUser: vi.fn(async () => mocks.currentUser),
+  getAssignableMembers: vi.fn(() => [
+    {
+      email: "member@worksphere.local",
+      role: "member",
+    },
+  ]),
 }));
 
 import { GET as getProjects, POST as createProject } from "./projects/route";
@@ -87,6 +100,10 @@ describe("Project API", () => {
 describe("Task API", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.currentUser = {
+  email: "manager@worksphere.local",
+  role: "project_manager",
+};
     mocks.apiGuard.mockResolvedValue(null);
     mocks.prepare.mockReturnValue({
       all: mocks.all,
@@ -183,6 +200,10 @@ function malformedRequest() {
 describe("Project ID API", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.currentUser = {
+  email: "manager@worksphere.local",
+  role: "project_manager",
+};
     mocks.apiGuard.mockResolvedValue(null);
     mocks.prepare.mockReturnValue({
       all: mocks.all,

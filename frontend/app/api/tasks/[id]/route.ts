@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import db from "@/lib/db";
 import { apiGuard } from "@/lib/api-guard";
+import { getCurrentUser, getAssignableMembers } from "@/lib/auth";
 import { taskUpdateSchema } from "@/lib/validation";
-
 
 const managers = [
     "platform_admin",
@@ -21,6 +21,15 @@ export async function GET(
     const denied = await apiGuard();
     if (denied) return denied;
 
+    const user = await getCurrentUser();
+
+    if (!user) {
+        return NextResponse.json(
+            { error: "Authentication required." },
+            { status: 401 }
+        );
+    }
+
     const { id } = await context.params;
     const taskId = Number(id);
 
@@ -33,12 +42,25 @@ export async function GET(
 
     const task = db.prepare(
         "SELECT * FROM tasks WHERE id = ?"
-    ).get(taskId);
+    ).get(taskId) as
+        | { id: number; assigned_to: string | null }
+        | undefined;
 
     if (!task) {
         return NextResponse.json(
             { error: "Task not found." },
             { status: 404 }
+        );
+    }
+
+    const isManager = managers.includes(
+        user.role as typeof managers[number]
+    );
+
+    if (!isManager && task.assigned_to !== user.email) {
+        return NextResponse.json(
+            { error: "You cannot access this task." },
+            { status: 403 }
         );
     }
 
@@ -49,10 +71,19 @@ export async function PATCH(
     request: NextRequest,
     context: Context
 ) {
-    const denied = await apiGuard([...managers]);
+    const denied = await apiGuard();
     if (denied) return denied;
 
     try {
+        const user = await getCurrentUser();
+
+        if (!user) {
+            return NextResponse.json(
+                { error: "Authentication required." },
+                { status: 401 }
+            );
+        }
+
         const { id } = await context.params;
         const taskId = Number(id);
 
@@ -64,13 +95,26 @@ export async function PATCH(
         }
 
         const existing = db.prepare(
-            "SELECT id FROM tasks WHERE id = ?"
-        ).get(taskId);
+            "SELECT * FROM tasks WHERE id = ?"
+        ).get(taskId) as
+            | { id: number; assigned_to: string | null }
+            | undefined;
 
         if (!existing) {
             return NextResponse.json(
                 { error: "Task not found." },
                 { status: 404 }
+            );
+        }
+
+        const isManager = managers.includes(
+            user.role as typeof managers[number]
+        );
+
+        if (!isManager && existing.assigned_to !== user.email) {
+            return NextResponse.json(
+                { error: "You cannot update this task." },
+                { status: 403 }
             );
         }
 
@@ -84,6 +128,7 @@ export async function PATCH(
                 { status: 400 }
             );
         }
+
         const result = taskUpdateSchema.safeParse(body);
 
         if (!result.success || Object.keys(result.data).length === 0) {
@@ -94,6 +139,19 @@ export async function PATCH(
         }
 
         const fields = result.data;
+
+        // Members can update only the status of their own tasks.
+        if (!isManager) {
+            if (
+                Object.keys(fields).some((field) => field !== "status") ||
+                !fields.status
+            ) {
+                return NextResponse.json(
+                    { error: "Members can only update their own task status." },
+                    { status: 403 }
+                );
+            }
+        }
 
         if (fields.project) {
             const projectExists = db.prepare(
@@ -108,16 +166,40 @@ export async function PATCH(
             }
         }
 
-        const updates = Object.keys(fields);
+        if (
+            fields.assignedTo &&
+            !getAssignableMembers().some(
+                (member) =>
+                    member.email === fields.assignedTo?.toLowerCase()
+            )
+        ) {
+            return NextResponse.json(
+                { error: "The selected assignee is not a valid team member." },
+                { status: 400 }
+            );
+        }
+
+        const updates: Record<string, unknown> = {};
+
+        if (fields.title !== undefined) updates.title = fields.title;
+        if (fields.project !== undefined) updates.project = fields.project;
+        if (fields.priority !== undefined) updates.priority = fields.priority;
+        if (fields.status !== undefined) updates.status = fields.status;
+
+        if (fields.assignedTo !== undefined) {
+            updates.assigned_to = fields.assignedTo?.toLowerCase() ?? null;
+        }
+
+        const columns = Object.keys(updates);
 
         const query = `
             UPDATE tasks
-            SET ${updates.map((field) => `${field} = ?`).join(", ")}
+            SET ${columns.map((field) => `${field} = ?`).join(", ")}
             WHERE id = ?
         `;
 
         db.prepare(query).run(
-            ...Object.values(fields),
+            ...Object.values(updates),
             taskId
         );
 

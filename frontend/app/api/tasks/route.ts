@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import db from "@/lib/db";
 import { apiGuard } from "@/lib/api-guard";
+import { getCurrentUser, getAssignableMembers } from "@/lib/auth";
 import { taskSchema } from "@/lib/validation";
-
 
 const managers = [
     "platform_admin",
@@ -15,9 +15,26 @@ export async function GET() {
     if (denied) return denied;
 
     try {
-        const tasks = db.prepare(
-            "SELECT * FROM tasks ORDER BY id DESC"
-        ).all();
+        const user = await getCurrentUser();
+
+        if (!user) {
+            return NextResponse.json(
+                { error: "Authentication required." },
+                { status: 401 }
+            );
+        }
+
+        const isManager = managers.includes(
+            user.role as typeof managers[number]
+        );
+
+        const tasks = isManager
+            ? db.prepare(
+                "SELECT * FROM tasks ORDER BY id DESC"
+              ).all()
+            : db.prepare(
+                "SELECT * FROM tasks WHERE assigned_to = ? ORDER BY id DESC"
+              ).all(user.email);
 
         return NextResponse.json({ tasks });
     } catch {
@@ -43,6 +60,7 @@ export async function POST(request: NextRequest) {
                 { status: 400 }
             );
         }
+
         const result = taskSchema.safeParse(body);
 
         if (!result.success) {
@@ -52,7 +70,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const { title, project, priority, status } = result.data;
+        const { title, project, priority, status, assignedTo } = result.data;
 
         const projectExists = db.prepare(
             "SELECT id FROM projects WHERE name = ?"
@@ -65,10 +83,29 @@ export async function POST(request: NextRequest) {
             );
         }
 
+        if (
+            assignedTo &&
+            !getAssignableMembers().some(
+                (member) => member.email === assignedTo.toLowerCase()
+            )
+        ) {
+            return NextResponse.json(
+                { error: "The selected assignee is not a valid team member." },
+                { status: 400 }
+            );
+        }
+
         const created = db.prepare(`
-            INSERT INTO tasks (title, project, priority, status)
-            VALUES (?, ?, ?, ?)
-        `).run(title, project, priority, status);
+            INSERT INTO tasks
+                (title, project, priority, status, assigned_to)
+            VALUES (?, ?, ?, ?, ?)
+        `).run(
+            title,
+            project,
+            priority,
+            status,
+            assignedTo?.toLowerCase() ?? null
+        );
 
         const task = db.prepare(
             "SELECT * FROM tasks WHERE id = ?"

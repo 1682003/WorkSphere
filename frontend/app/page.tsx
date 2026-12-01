@@ -617,72 +617,173 @@ function MyTasksPage() {
         project: string;
         priority: string;
         status: string;
+        assigned_to: string | null;
+    };
+
+    type Project = {
+        id: number;
+        name: string;
+    };
+
+    type Member = {
+        email: string;
+        role: string;
     };
 
     const [filter, setFilter] = useState("All");
     const [tasks, setTasks] = useState<Task[]>([]);
+    const [projects, setProjects] = useState<Project[]>([]);
+    const [members, setMembers] = useState<Member[]>([]);
+    const [isManager, setIsManager] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [showForm, setShowForm] = useState(false);
+    const [saving, setSaving] = useState(false);
+
+    const [title, setTitle] = useState("");
+    const [project, setProject] = useState("");
+    const [priority, setPriority] = useState("Medium");
+    const [assignedTo, setAssignedTo] = useState("");
 
     const filters = ["All", "Pending", "In Progress", "Completed"];
 
     async function loadTasks() {
-        try {
+        const response = await fetch("/api/tasks");
+        const data = await response.json();
 
-            const response = await fetch("/api/tasks");
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.error || "Unable to load tasks.");
-            }
-
-            setTasks(data.tasks);
-        } catch (err) {
-            setError(
-                err instanceof Error ? err.message : "Something went wrong."
-            );
-        } finally {
-            setLoading(false);
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to load tasks.");
         }
+
+        setTasks(data.tasks);
     }
 
     useEffect(() => {
-    let cancelled = false;
+        let cancelled = false;
 
-    async function fetchTasks() {
+        async function initialize() {
+            try {
+                const [meResponse, taskResponse, projectResponse] =
+                    await Promise.all([
+                        fetch("/api/auth/me"),
+                        fetch("/api/tasks"),
+                        fetch("/api/projects"),
+                    ]);
+
+                const meData = await meResponse.json();
+                const taskData = await taskResponse.json();
+                const projectData = await projectResponse.json();
+
+                if (!meResponse.ok || !taskResponse.ok || !projectResponse.ok) {
+                    throw new Error(
+                        taskData.error ||
+                        projectData.error ||
+                        meData.error ||
+                        "Unable to load task information."
+                    );
+                }
+
+                if (cancelled) return;
+
+                setIsManager(
+                    ["platform_admin", "organization_owner", "project_manager"]
+                        .includes(meData.user?.role)
+                );
+
+                setTasks(taskData.tasks);
+                setProjects(projectData.projects);
+
+                if (projectData.projects.length > 0) {
+                    setProject(projectData.projects[0].name);
+                }
+
+                const manager =
+                    ["platform_admin", "organization_owner", "project_manager"]
+                        .includes(meData.user?.role);
+
+                if (manager) {
+                    const memberResponse = await fetch("/api/team/members");
+                    const memberData = await memberResponse.json();
+
+                    if (!memberResponse.ok) {
+                        throw new Error(
+                            memberData.error || "Unable to load team members."
+                        );
+                    }
+
+                    if (!cancelled) {
+                        setMembers(memberData.members);
+                    }
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    setError(
+                        err instanceof Error
+                            ? err.message
+                            : "Something went wrong."
+                    );
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            }
+        }
+
+        initialize();
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    async function createTask(e: React.FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+
+        if (!title.trim() || !project) {
+            setError("Please enter a task title and select a project.");
+            return;
+        }
+
         try {
-            const response = await fetch("/api/tasks");
+            setSaving(true);
+            setError("");
+
+            const response = await fetch("/api/tasks", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    title,
+                    project,
+                    priority,
+                    assignedTo: assignedTo || null,
+                }),
+            });
+
             const data = await response.json();
 
             if (!response.ok) {
-                throw new Error(data.error || "Unable to load tasks.");
+                throw new Error(data.error || "Unable to create task.");
             }
 
-            if (!cancelled) {
-                setTasks(data.tasks);
-                setError("");
-            }
+            setTitle("");
+            setPriority("Medium");
+            setAssignedTo("");
+            setShowForm(false);
+
+            await loadTasks();
         } catch (err) {
-            if (!cancelled) {
-                setError(
-                    err instanceof Error
-                        ? err.message
-                        : "Something went wrong."
-                );
-            }
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Something went wrong."
+            );
         } finally {
-            if (!cancelled) {
-                setLoading(false);
-            }
+            setSaving(false);
         }
     }
-
-    fetchTasks();
-
-    return () => {
-        cancelled = true;
-    };
-}, []);
 
     async function updateStatus(id: number, currentStatus: string) {
         const newStatus =
@@ -708,7 +809,39 @@ function MyTasksPage() {
             await loadTasks();
         } catch (err) {
             setError(
-                err instanceof Error ? err.message : "Something went wrong."
+                err instanceof Error
+                    ? err.message
+                    : "Something went wrong."
+            );
+        }
+    }
+
+    async function changeAssignee(id: number, email: string) {
+        try {
+            setError("");
+
+            const response = await fetch(`/api/tasks/${id}`, {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    assignedTo: email || null,
+                }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Unable to assign task.");
+            }
+
+            await loadTasks();
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Something went wrong."
             );
         }
     }
@@ -720,11 +853,24 @@ function MyTasksPage() {
 
     return (
         <div className="mx-auto max-w-7xl space-y-7 p-5 sm:p-8">
-            <div>
-                <h1 className="text-3xl font-bold text-gray-900">My Tasks</h1>
-                <p className="mt-2 text-sm text-gray-500">
-                    Manage your assigned tasks and track your progress.
-                </p>
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div>
+                    <h1 className="text-3xl font-bold text-gray-900">
+                        My Tasks
+                    </h1>
+                    <p className="mt-2 text-sm text-gray-500">
+                        Manage assigned tasks and track progress.
+                    </p>
+                </div>
+
+                {isManager && (
+                    <button
+                        onClick={() => setShowForm(!showForm)}
+                        className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700"
+                    >
+                        {showForm ? "Cancel" : "+ Create Task"}
+                    </button>
+                )}
             </div>
 
             {error && (
@@ -734,6 +880,71 @@ function MyTasksPage() {
                 >
                     {error}
                 </div>
+            )}
+
+            {showForm && isManager && (
+                <form
+                    onSubmit={createTask}
+                    className="space-y-4 rounded-2xl border bg-white p-6"
+                >
+                    <h2 className="text-xl font-bold text-gray-900">
+                        Create New Task
+                    </h2>
+
+                    <input
+                        required
+                        maxLength={150}
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                        placeholder="Enter task title"
+                        className="w-full rounded-lg border p-3 text-sm"
+                    />
+
+                    <select
+                        value={project}
+                        onChange={(e) => setProject(e.target.value)}
+                        required
+                        className="w-full rounded-lg border p-3 text-sm"
+                    >
+                        {projects.map((item) => (
+                            <option key={item.id} value={item.name}>
+                                {item.name}
+                            </option>
+                        ))}
+                    </select>
+
+                    <select
+                        value={priority}
+                        onChange={(e) => setPriority(e.target.value)}
+                        className="w-full rounded-lg border p-3 text-sm"
+                    >
+                        <option value="Low">Low Priority</option>
+                        <option value="Medium">Medium Priority</option>
+                        <option value="High">High Priority</option>
+                    </select>
+
+                    <select
+                        value={assignedTo}
+                        onChange={(e) => setAssignedTo(e.target.value)}
+                        className="w-full rounded-lg border p-3 text-sm"
+                    >
+                        <option value="">Unassigned</option>
+
+                        {members.map((member) => (
+                            <option key={member.email} value={member.email}>
+                                {member.email}
+                            </option>
+                        ))}
+                    </select>
+
+                    <button
+                        type="submit"
+                        disabled={saving || projects.length === 0}
+                        className="rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                    >
+                        {saving ? "Creating..." : "Create Task"}
+                    </button>
+                </form>
             )}
 
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
@@ -793,9 +1004,39 @@ function MyTasksPage() {
                                     <h3 className="font-semibold text-gray-900">
                                         {task.title}
                                     </h3>
+
                                     <p className="mt-1 text-sm text-gray-500">
                                         {task.project}
                                     </p>
+
+                                    <p className="mt-1 text-xs text-gray-400">
+                                        Assigned to: {task.assigned_to || "Nobody"}
+                                    </p>
+
+                                    {isManager && (
+                                        <select
+                                            aria-label={`Assign ${task.title}`}
+                                            value={task.assigned_to || ""}
+                                            onChange={(e) =>
+                                                changeAssignee(
+                                                    task.id,
+                                                    e.target.value
+                                                )
+                                            }
+                                            className="mt-3 rounded-lg border p-2 text-xs"
+                                        >
+                                            <option value="">Unassigned</option>
+
+                                            {members.map((member) => (
+                                                <option
+                                                    key={member.email}
+                                                    value={member.email}
+                                                >
+                                                    {member.email}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    )}
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-3">
