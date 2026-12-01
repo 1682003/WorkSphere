@@ -48,18 +48,33 @@ Result: 4 test files passed, 48 tests passed, 0 failed.
 - Malformed JSON.
 - Project deletion conflict when tasks exist.
 
+## Manual Browser Testing
+
+The following workflows were manually verified:
+
+- Manager login.
+- Task creation and assignment to a configured member.
+- Member sees assigned tasks.
+- Member cannot see unassigned tasks.
+- Member updates the status of an assigned task.
+- Task status remains saved after refreshing the page.
+- Manager can see the updated task status.
+- Members receive access denied when opening restricted Projects and Team pages.
+
 ## Additional Quality Checks
 
 | Command | Result |
 |---|---|
-| npm test | Passed |
-| npm run lint | Passed |
-| npm run build | Passed |
+| `npm test` | Passed |
+| `npm run lint` | Passed |
+| `npm run build` | Passed |
 
 ## Testing Note
 
 API route-handler tests use mocked dependencies. They do not replace complete end-to-end testing against a live database.
 
+Manual browser tests were performed separately.
+
 ## Verification Date
 
-30 November 2026.
+1 December 2026.

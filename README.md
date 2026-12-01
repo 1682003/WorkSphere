@@ -3,17 +3,22 @@
 A role-based project and task management application built using Next.js, React, TypeScript and SQLite.
 
 ## Features
+
 - Four user roles: Platform Admin, Organization Owner, Project Manager and Member.
-- Protected application routes.
+- Protected application routes with server-side authorization.
 - Project creation, editing and deletion.
-- Task listing, filtering and status updates.
-- REST APIs for projects and tasks.
-- Server-side authentication and authorization.
+- Task creation, listing and status updates.
+- Task assignment to configured member accounts.
+- Members can view and update only their assigned tasks.
+- Role-based REST APIs for projects and tasks.
+- Secure authentication using HTTP-only session cookies.
+- Password hashing using bcryptjs.
 - Input validation using Zod.
-- SQLite database.
+- SQLite database with task assignment support.
 - Automated tests using Vitest.
 
 ## Tech Stack
+
 - Next.js 16
 - React 19
 - TypeScript
@@ -28,43 +33,66 @@ A role-based project and task management application built using Next.js, React,
 
 Clone the repository:
 
-    git clone https://github.com/1682003/WorkSphere.git
+```bash
+git clone https://github.com/1682003/WorkSphere.git
+```
 
 Open the frontend folder:
 
-    cd WorkSphere/frontend
+```bash
+cd WorkSphere/frontend
+```
 
 Install dependencies:
 
-    npm install
+```bash
+npm install
+```
 
-Create a .env.local file in the frontend folder and configure the authentication environment variables. Refer to the environment variable names in the authentication configuration.
+Create a `.env.local` file inside the frontend folder and configure the authentication environment variables required by the application.
 
 Start the development server:
 
-    npm run dev
+```bash
+npm run dev
+```
 
 Open http://localhost:3000.
 
+## Demo Accounts
+
+The application includes four configured demo roles. Their credentials are maintained in the local environment configuration.
+
+Do not commit `.env.local` or production secrets to GitHub.
+
 ## Quality Checks
 
-    npm test
-    npm run lint
-    npm run build
+Run the following commands:
+
+```bash
+npm test
+npm run lint
+npm run build
+```
 
 Latest verified results:
+
 - 48 automated tests passed.
 - ESLint passed.
 - Production build passed.
 
 ## Documentation
-- API details: docs/API.md
-- Test results: docs/TEST-RESULTS.md
+
+- API details: `docs/API.md`
+- Test results: `docs/TEST-RESULTS.md`
+- Screenshots: `docs/screenshots/`
 
 ## Current Limitations
-- Task assignment and individual task ownership are not implemented.
-- Task creation and deletion are available through APIs but not as complete frontend workflows.
-- Team and Settings screens are not fully connected to persistent backend data.
+
+- Team Management and Settings screens are not fully connected to persistent backend data.
+- Task assignment currently uses configured member accounts rather than a complete database-backed user management system.
+- Automated API tests use mocked dependencies; manual browser testing was also performed.
 
 ## License
+
 Developed as part of a software development assessment.
