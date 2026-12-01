@@ -1,9 +1,25 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { mkdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
+import { SignJWT } from "jose";
 
 let request: any;
 let app: any;
+
+const SECRET =
+  "test-secret-key-for-worksphere-automated-tests-123456";
+
+async function createToken(
+  email: string,
+  role: string
+) {
+  return new SignJWT({ email, role })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(email)
+    .setIssuedAt()
+    .setExpirationTime("1h")
+    .sign(new TextEncoder().encode(SECRET));
+}
 
 beforeAll(async () => {
   const dataDir = resolve(process.cwd(), ".data");
@@ -18,7 +34,7 @@ beforeAll(async () => {
   }
 
   process.env.DB_PATH = testDb;
-  process.env.AUTH_SECRET = "test-secret-key-for-worksphere-automated-tests-123456";
+  process.env.AUTH_SECRET = SECRET;
   process.env.PORT = "4001";
 
   await import("../src/database/schema.js");
@@ -36,12 +52,77 @@ describe("WorkSphere API", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.success).toBe(true);
+    expect(response.body.version).toBe("1.0.0");
   });
 
   it("should reject unauthenticated users", async () => {
     const response = await request(app).get("/api/v1/auth/me");
 
     expect(response.status).toBe(401);
+  });
+
+  it("should return authenticated user details", async () => {
+    const token = await createToken(
+      "admin@test.com",
+      "platform_admin"
+    );
+
+    const response = await request(app)
+      .get("/api/v1/auth/me")
+      .set("Cookie", `worksphere_session=${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.email).toBe("admin@test.com");
+    expect(response.body.user.role).toBe("platform_admin");
+  });
+
+  it("should reject organization creation with invalid input", async () => {
+    const token = await createToken(
+      "admin@test.com",
+      "platform_admin"
+    );
+
+    const response = await request(app)
+      .post("/api/v1/organizations")
+      .set("Cookie", `worksphere_session=${token}`)
+      .send({ name: "A" });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("should reject organization creation for unauthorized roles", async () => {
+    const token = await createToken(
+      "member@test.com",
+      "member"
+    );
+
+    const response = await request(app)
+      .post("/api/v1/organizations")
+      .set("Cookie", `worksphere_session=${token}`)
+      .send({
+        name: "Test Organization",
+        description: "Testing authorization",
+      });
+
+    expect(response.status).toBe(403);
+  });
+
+  it("should create an organization for an authorized admin", async () => {
+    const token = await createToken(
+      "admin@test.com",
+      "platform_admin"
+    );
+
+    const response = await request(app)
+      .post("/api/v1/organizations")
+      .set("Cookie", `worksphere_session=${token}`)
+      .send({
+        name: "WorkSphere Test Organization",
+        description: "Automated API integration test",
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.success).toBe(true);
   });
 
   it("should return 404 for unknown API routes", async () => {

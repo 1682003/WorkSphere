@@ -3,24 +3,45 @@
 Test framework: Vitest
 HTTP testing: Supertest
 
-## Current automated test results
+## Automated Test Coverage
 
-| Test | Result |
+| Test | Expected Result |
 |---|---|
-| Health check returns success | PASS |
-| Unauthenticated access is rejected | PASS |
-| Unknown API route returns 404 | PASS |
+| Health check | 200 PASS |
+| Unauthenticated access | 401 PASS |
+| Authenticated user details | 200 PASS |
+| Invalid organization input | 400 PASS |
+| Unauthorized organization creation | 403 PASS |
+| Authorized organization creation | 201 PASS |
+| Unknown API route | 404 PASS |
 
-Total tests: 3
-Passed: 3
-Failed: 0
+Total tests: 7
 
-## Build verification
+## Build Verification
 
-TypeScript compilation is verified using:
+Command:
 
 npm run build
 
-## Important
+TypeScript compilation must complete without errors.
 
-These are initial API smoke tests, not complete integration or security coverage. Organization, invitation, team, project, milestone, task, comment and activity workflows require additional integration tests before production use.
+## Test Execution
+
+Command:
+
+npm run test
+
+Tests use a separate SQLite database:
+backend/.data/api-tests.db
+
+The test database is separate from the application's main database.
+
+## Coverage Limitations
+
+These tests cover basic authentication, organization validation,
+authorization and organization creation.
+
+Additional integration tests are still needed for invitations,
+teams, projects, milestones, tasks, comments and activity history.
+
+These tests do not establish production readiness.
