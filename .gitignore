@@ -50,3 +50,5 @@ __pycache__/
 # Generated Python reports
 python-processing/output/*
 !python-processing/output/.gitkeep
+
+!.env.docker.example
