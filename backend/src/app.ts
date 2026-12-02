@@ -1,4 +1,4 @@
-import express from "express";
+﻿import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import authRoutes from "./routes/auth.routes.js";
@@ -10,6 +10,8 @@ import milestoneRoutes from "./routes/milestone.routes.js";
 import taskRoutes from "./routes/task.routes.js";
 import commentRoutes from "./routes/comment.routes.js";
 import activityRoutes from "./routes/activity.routes.js";
+import notificationRoutes from "./routes/notification.routes.js";
+import jobRoutes from "./routes/job.routes.js";
 
 const app = express();
 
@@ -38,6 +40,10 @@ app.use("/api/v1/projects", milestoneRoutes);
 app.use("/api/v1/projects", taskRoutes);
 app.use("/api/v1/projects", commentRoutes);
 app.use("/api/v1/projects", activityRoutes);
+
+app.use("/api/v1/notifications", notificationRoutes);
+app.use("/api/v1/jobs", jobRoutes);
+
 app.use((_req, res) => {
   res.status(404).json({
     success: false,
@@ -60,4 +66,3 @@ app.use((
 });
 
 export default app;
-

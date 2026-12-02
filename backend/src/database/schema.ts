@@ -1,4 +1,4 @@
-import db from "./db.js";
+﻿import db from "./db.js";
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS organizations (
@@ -136,5 +136,64 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_activity_project
   ON api_activity(project_id);
 `);
+
+db.exec(`
+-- Assessment 07: Background jobs
+CREATE TABLE IF NOT EXISTS background_jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_key TEXT NOT NULL UNIQUE,
+    job_type TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'queued'
+        CHECK(status IN ('queued','processing','completed','dead_letter')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    max_attempts INTEGER NOT NULL DEFAULT 3,
+    run_at INTEGER NOT NULL,
+    locked_until INTEGER,
+    last_error TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_background_jobs_ready
+ON background_jobs(status, run_at, locked_until);
+
+CREATE TABLE IF NOT EXISTS dead_letter_jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    original_job_id INTEGER NOT NULL,
+    job_key TEXT NOT NULL,
+    job_type TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    attempts INTEGER NOT NULL,
+    last_error TEXT NOT NULL,
+    failed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_dead_letter_jobs_key
+ON dead_letter_jobs(job_key);
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_key TEXT NOT NULL UNIQUE,
+    recipient_email TEXT NOT NULL,
+    event_type TEXT NOT NULL DEFAULT 'general',
+    message TEXT NOT NULL,
+    entity_id INTEGER,
+    is_read INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_recipient
+ON notifications(recipient_email, is_read);
+
+CREATE TABLE IF NOT EXISTS analytics_snapshots (
+    project_id INTEGER PRIMARY KEY,
+    total_tasks INTEGER NOT NULL DEFAULT 0,
+    completed_tasks INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (project_id) REFERENCES api_projects(id) ON DELETE CASCADE
+);
+`);
+
 export default db;
 

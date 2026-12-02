@@ -1,12 +1,24 @@
 import db from "../database/db.js";
 
+export interface ProjectRecord {
+  id: number;
+  organization_id: number;
+  name: string;
+  description: string;
+  priority: string;
+  status: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export function createProject(
   organizationId: number,
   name: string,
   description: string,
   priority: string,
   createdBy: string
-) {
+): ProjectRecord | undefined {
   const result = db.prepare(`
     INSERT INTO api_projects
     (organization_id, name, description, priority, created_by)
@@ -16,21 +28,24 @@ export function createProject(
   return getProject(Number(result.lastInsertRowid));
 }
 
-export function getProject(id: number) {
+export function getProject(id: number): ProjectRecord | undefined {
   return db.prepare(
     "SELECT * FROM api_projects WHERE id = ?"
-  ).get(id);
+  ).get(id) as ProjectRecord | undefined;
 }
 
-export function listProjects(organizationId: number) {
+export function listProjects(organizationId: number): ProjectRecord[] {
   return db.prepare(`
     SELECT * FROM api_projects
     WHERE organization_id = ?
     ORDER BY id DESC
-  `).all(organizationId);
+  `).all(organizationId) as ProjectRecord[];
 }
 
-export function updateProject(id: number, data: Record<string, unknown>) {
+export function updateProject(
+  id: number,
+  data: Record<string, unknown>
+): ProjectRecord | undefined {
   const fields = Object.keys(data);
 
   const allowed = ["name", "description", "priority", "status"];
