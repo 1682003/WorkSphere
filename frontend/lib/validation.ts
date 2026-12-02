@@ -12,6 +12,7 @@ export const projectUpdateSchema = z.object({
     status: z.enum(["Not Started", "In Progress", "Completed"]).optional(),
     priority: z.enum(["Low", "Medium", "High"]).optional(),
     progress: z.number().int().min(0).max(100).optional(),
+    expectedVersion: z.number().int().positive(),
 });
 
 const assignedToSchema = z

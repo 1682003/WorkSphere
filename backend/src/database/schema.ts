@@ -1,4 +1,4 @@
-﻿import db from "./db.js";
+import db from "./db.js";
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS organizations (
@@ -195,6 +195,14 @@ CREATE TABLE IF NOT EXISTS analytics_snapshots (
 );
 `);
 
+// Assessment 12: Optimistic concurrency control.
+// Safe for existing databases as well as fresh installations.
+const projectColumns = db.prepare("PRAGMA table_info(api_projects)").all() as Array<{ name: string }>;
+
+if (!projectColumns.some(column => column.name === "version")) {
+  db.exec("ALTER TABLE api_projects ADD COLUMN version INTEGER NOT NULL DEFAULT 1");
+}
+
 export default db;
 
 
@@ -219,3 +227,4 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
 `);
+

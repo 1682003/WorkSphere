@@ -52,3 +52,5 @@ python-processing/output/*
 !python-processing/output/.gitkeep
 
 !.env.docker.example
+
+frontend/test-results/

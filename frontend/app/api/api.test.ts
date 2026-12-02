@@ -243,16 +243,25 @@ describe("Project ID API", () => {
     expect(response.status).toBe(404);
   });
 
-  it("updates an existing project", async () => {
+   it("updates an existing project", async () => {
     mocks.get
-      .mockReturnValueOnce({ id: 1 })
-      .mockReturnValueOnce({ id: 1, status: "Completed" });
+      .mockReturnValueOnce({ id: 1, version: 1 })
+      .mockReturnValueOnce({
+        id: 1,
+        status: "Completed",
+        version: 2,
+      });
+
+    mocks.run.mockReturnValue({ changes: 1 });
 
     const response = await updateProject(
       new Request("http://localhost/api/projects/1", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "Completed" }),
+        body: JSON.stringify({
+          status: "Completed",
+          expectedVersion: 1,
+        }),
       }) as NextRequest,
       idContext("1")
     );
@@ -261,9 +270,14 @@ describe("Project ID API", () => {
   });
 
   it("rejects project deletion when tasks exist", async () => {
-    mocks.get
-      .mockReturnValueOnce({ name: "Website Redesign" })
-      .mockReturnValueOnce({ count: 2 });
+    mocks.prepare.mockImplementation((sql: string) => ({
+      all: mocks.all,
+      run: mocks.run,
+      get: () =>
+        sql.includes("COUNT(*)")
+          ? { count: 2 }
+          : { name: "Website Redesign" },
+    }));
 
     const response = await deleteProject(
       request(),

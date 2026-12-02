@@ -146,3 +146,85 @@ it("should block members from accessing another organization's projects", async 
   expect(response.status).toBe(403);
   expect(response.body.success).toBe(false);
 });
+// Assessment 12: Tenant isolation and concurrent project updates.
+
+it("should prevent a member of one organization from accessing another organization's project", async () => {
+  const adminToken = await createToken("admin@test.com", "platform_admin");
+
+  const organizationResponse = await request(app)
+    .post("/api/v1/organizations")
+    .set("Cookie", `worksphere_session=${adminToken}`)
+    .send({
+      name: "Second Test Organization",
+      description: "Tenant isolation test",
+    });
+
+  expect(organizationResponse.status).toBe(201);
+
+  const secondOrganizationId = organizationResponse.body.data.id;
+
+  const projectResponse = await request(app)
+    .post(`/api/v1/projects/organizations/${secondOrganizationId}`)
+    .set("Cookie", `worksphere_session=${adminToken}`)
+    .send({
+      name: "Private Tenant Project",
+      description: "Must not be accessible to another tenant",
+      priority: "high",
+    });
+
+  expect(projectResponse.status).toBe(201);
+
+  const projectId = projectResponse.body.data.id;
+
+  const outsiderToken = await createToken("outsider@test.com", "member");
+
+  const response = await request(app)
+    .patch(`/api/v1/projects/${projectId}`)
+    .set("Cookie", `worksphere_session=${outsiderToken}`)
+    .send({
+      name: "Unauthorized Change",
+      expectedVersion: 1,
+    });
+
+  expect(response.status).toBe(403);
+});
+
+it("should reject stale concurrent project updates with HTTP 409", async () => {
+  const adminToken = await createToken("admin@test.com", "platform_admin");
+
+  const projectResponse = await request(app)
+    .post(`/api/v1/projects/organizations/${testOrganizationId}`)
+    .set("Cookie", `worksphere_session=${adminToken}`)
+    .send({
+      name: "Concurrent Update Test",
+      description: "Testing optimistic locking",
+      priority: "medium",
+    });
+
+  expect(projectResponse.status).toBe(201);
+
+  const projectId = projectResponse.body.data.id;
+  expect(projectResponse.body.data.version).toBe(1);
+
+  const firstUpdate = await request(app)
+    .patch(`/api/v1/projects/${projectId}`)
+    .set("Cookie", `worksphere_session=${adminToken}`)
+    .send({
+      name: "First User Update",
+      expectedVersion: 1,
+    });
+
+  expect(firstUpdate.status).toBe(200);
+  expect(firstUpdate.body.data.version).toBe(2);
+
+  const staleUpdate = await request(app)
+    .patch(`/api/v1/projects/${projectId}`)
+    .set("Cookie", `worksphere_session=${adminToken}`)
+    .send({
+      name: "Second User Stale Update",
+      expectedVersion: 1,
+    });
+
+  expect(staleUpdate.status).toBe(409);
+  expect(staleUpdate.body.success).toBe(false);
+});

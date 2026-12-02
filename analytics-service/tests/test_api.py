@@ -77,3 +77,54 @@ def test_completed_task_requires_completion_timestamp():
 def test_readiness_fails_without_configuration(monkeypatch):
     monkeypatch.delenv("SERVICE_API_KEY", raising=False)
     assert client.get("/ready").status_code == 503
+
+def test_duplicate_project_ids_are_rejected():
+    payload = sample_payload()
+    payload["projects"].append(payload["projects"][0].copy())
+
+    response = client.post(
+        "/analytics",
+        json=payload,
+        headers={"X-Service-API-Key": KEY},
+    )
+
+    assert response.status_code == 422
+
+
+def test_invalid_task_status_is_rejected():
+    payload = sample_payload()
+    payload["projects"][0]["tasks"][0]["status"] = "unknown"
+
+    response = client.post(
+        "/analytics",
+        json=payload,
+        headers={"X-Service-API-Key": KEY},
+    )
+
+    assert response.status_code == 422
+
+
+def test_unknown_fields_are_rejected():
+    payload = sample_payload()
+    payload["unexpected"] = "not allowed"
+
+    response = client.post(
+        "/analytics",
+        json=payload,
+        headers={"X-Service-API-Key": KEY},
+    )
+
+    assert response.status_code == 422
+
+
+def test_completed_at_before_created_at_is_rejected():
+    payload = sample_payload()
+    payload["projects"][0]["tasks"][0]["completed_at"] = "2026-11-19T10:00:00"
+
+    response = client.post(
+        "/analytics",
+        json=payload,
+        headers={"X-Service-API-Key": KEY},
+    )
+
+    assert response.status_code == 422

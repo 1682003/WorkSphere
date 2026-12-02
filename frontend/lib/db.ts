@@ -43,6 +43,13 @@ db.exec(`
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 `);
+const projectColumns = db
+    .prepare("PRAGMA table_info(projects)")
+    .all() as Array<{ name: string }>;
+
+if (!projectColumns.some((column) => column.name === "version")) {
+    db.exec("ALTER TABLE projects ADD COLUMN version INTEGER NOT NULL DEFAULT 1");
+}
 
 // Safely add assignment support to existing databases.
 const taskColumns = db

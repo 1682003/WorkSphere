@@ -10,6 +10,7 @@ export interface ProjectRecord {
   created_by: string;
   created_at: string;
   updated_at: string;
+  version: number;
 }
 
 export function createProject(
@@ -46,20 +47,33 @@ export function updateProject(
   id: number,
   data: Record<string, unknown>
 ): ProjectRecord | undefined {
-  const fields = Object.keys(data);
+  const expectedVersion = Number(data.expectedVersion);
+  const current = getProject(id);
+
+  if (!current) return undefined;
+
+  if (current.version !== expectedVersion) {
+    throw new Error("PROJECT_VERSION_CONFLICT");
+  }
 
   const allowed = ["name", "description", "priority", "status"];
-  const safeFields = fields.filter(field => allowed.includes(field));
+  const safeFields = Object.keys(data).filter(field => allowed.includes(field));
 
-  if (safeFields.length === 0) return getProject(id);
+  if (safeFields.length === 0) return current;
 
   const assignments = safeFields.map(field => `${field} = ?`).join(", ");
 
-  db.prepare(`
+  const result = db.prepare(`
     UPDATE api_projects
-    SET ${assignments}, updated_at = CURRENT_TIMESTAMP
-    WHERE id = ?
-  `).run(...safeFields.map(field => data[field]), id);
+    SET ${assignments},
+        version = version + 1,
+        updated_at = CURRENT_TIMESTAMP
+    WHERE id = ? AND version = ?
+  `).run(...safeFields.map(field => data[field]), id, expectedVersion);
+
+  if (result.changes !== 1) {
+    throw new Error("PROJECT_VERSION_CONFLICT");
+  }
 
   return getProject(id);
 }

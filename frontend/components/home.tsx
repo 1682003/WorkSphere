@@ -218,6 +218,7 @@ function ProjectsPage() {
         status: string;
         priority: string;
         progress: number;
+        version: number;
     };
 
     const [projects, setProjects] = useState<Project[]>([]);
@@ -308,50 +309,61 @@ function ProjectsPage() {
         setError("");
     }
 
-    async function saveProject(e: React.FormEvent<HTMLFormElement>) {
-        e.preventDefault();
+async function saveProject(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
 
-        if (!name.trim()) {
-            setError("Project name is required.");
-            return;
-        }
-
-        try {
-            setSaving(true);
-            setError("");
-
-            const url = editingId
-                ? `/api/projects/${editingId}`
-                : "/api/projects";
-
-            const response = await fetch(url, {
-                method: editingId ? "PATCH" : "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    name,
-                    description,
-                    priority,
-                }),
-            });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.error || "Unable to save project.");
-            }
-
-            resetForm();
-            await loadProjects();
-        } catch (err) {
-            setError(
-                err instanceof Error ? err.message : "Something went wrong."
-            );
-        } finally {
-            setSaving(false);
-        }
+    if (!name.trim()) {
+        setError("Project name is required.");
+        return;
     }
+
+    try {
+        setSaving(true);
+        setError("");
+
+        const editingProject = editingId
+            ? projects.find((project) => project.id === editingId)
+            : null;
+
+        if (editingId && !editingProject) {
+            throw new Error("Project not found. Please reload the page.");
+        }
+
+        const url = editingId
+            ? `/api/projects/${editingId}`
+            : "/api/projects";
+
+        const response = await fetch(url, {
+            method: editingId ? "PATCH" : "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                name,
+                description,
+                priority,
+                ...(editingProject
+                    ? { expectedVersion: editingProject.version }
+                    : {}),
+            }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to save project.");
+        }
+
+        resetForm();
+        await loadProjects();
+    } catch (err) {
+        setError(
+            err instanceof Error ? err.message : "Something went wrong."
+        );
+    } finally {
+        setSaving(false);
+    }
+}
 
     async function deleteProject(id: number) {
         const confirmed = window.confirm(

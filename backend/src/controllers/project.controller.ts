@@ -37,6 +37,14 @@ export function update(req: Request, res: Response, next: NextFunction) {
 
     res.json({ success: true, data: project });
   } catch (error) {
+    if (error instanceof Error && error.message === "PROJECT_VERSION_CONFLICT") {
+      res.status(409).json({
+        success: false,
+        message: "Project was modified by another user. Refresh and try again.",
+      });
+      return;
+    }
+
     next(error);
   }
 }
@@ -49,3 +57,4 @@ export function remove(req: Request, res: Response, next: NextFunction) {
     next(error);
   }
 }
+

@@ -10,4 +10,9 @@ export default defineConfig({
       "@": root,
     },
   },
+  test: {
+    environment: "node",
+    include: ["**/*.test.{ts,tsx}"],
+    exclude: ["node_modules", "e2e/**"],
+  },
 });

@@ -3,7 +3,6 @@ import db from "@/lib/db";
 import { apiGuard } from "@/lib/api-guard";
 import { projectUpdateSchema } from "@/lib/validation";
 
-
 const managers = [
     "platform_admin",
     "organization_owner",
@@ -12,6 +11,12 @@ const managers = [
 
 type Context = {
     params: Promise<{ id: string }>;
+};
+
+type ExistingProject = {
+    id: number;
+    version: number;
+    name: string;
 };
 
 export async function GET(
@@ -64,8 +69,8 @@ export async function PATCH(
         }
 
         const existing = db.prepare(
-            "SELECT id FROM projects WHERE id = ?"
-        ).get(projectId);
+            "SELECT id, version FROM projects WHERE id = ?"
+        ).get(projectId) as ExistingProject | undefined;
 
         if (!existing) {
             return NextResponse.json(
@@ -84,28 +89,48 @@ export async function PATCH(
                 { status: 400 }
             );
         }
+
         const result = projectUpdateSchema.safeParse(body);
 
-        if (!result.success || !result.data || Object.keys(result.data).length === 0) {
+        if (!result.success || !result.data) {
             return NextResponse.json(
-                { error: "Invalid or empty update data." },
+                { error: "Invalid update data." },
                 { status: 400 }
             );
         }
 
-        const fields = result.data;
+        const { expectedVersion, ...fields } = result.data;
+
+        if (Object.keys(fields).length === 0) {
+            return NextResponse.json(
+                { error: "Empty update data." },
+                { status: 400 }
+            );
+        }
+
         const updates = Object.keys(fields);
 
         const query = `
             UPDATE projects
-            SET ${updates.map((field) => `${field} = ?`).join(", ")}
-            WHERE id = ?
+            SET ${updates.map((field) => `${field} = ?`).join(", ")},
+                version = version + 1
+            WHERE id = ? AND version = ?
         `;
 
-        db.prepare(query).run(
+        const updateResult = db.prepare(query).run(
             ...Object.values(fields),
-            projectId
+            projectId,
+            expectedVersion
         );
+
+        if (updateResult.changes !== 1) {
+            return NextResponse.json(
+                {
+                    error: "Project was modified by another user. Reload and try again.",
+                },
+                { status: 409 }
+            );
+        }
 
         const project = db.prepare(
             "SELECT * FROM projects WHERE id = ?"
@@ -163,7 +188,9 @@ export async function DELETE(
             );
         }
 
-        db.prepare("DELETE FROM projects WHERE id = ?").run(projectId);
+        db.prepare(
+            "DELETE FROM projects WHERE id = ?"
+        ).run(projectId);
 
         return NextResponse.json({
             message: "Project deleted successfully.",
