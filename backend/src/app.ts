@@ -1,6 +1,9 @@
-import express from "express";
+﻿import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import swaggerUi from "swagger-ui-express";
+import { openApiSpec } from "./api-docs.js";
+import { apiRateLimiter } from "./middleware/rate-limit.js";
 import authRoutes from "./routes/auth.routes.js";
 import organizationRoutes from "./routes/organization.routes.js";
 import invitationRoutes from "./routes/invitation.routes.js";
@@ -21,6 +24,14 @@ app.use(cors({
   origin: "http://localhost:3000",
   credentials: true,
 }));
+
+app.get("/api-docs.json", (_req, res) => {
+  res.json(openApiSpec);
+});
+
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openApiSpec));
+
+app.use("/api/v1", apiRateLimiter);
 
 // Raw webhook body must be read before express.json().
 app.use("/api/v1/inbound-webhooks", inboundWebhookRoutes);
@@ -73,4 +84,3 @@ app.use((
 });
 
 export default app;
-
