@@ -1,4 +1,4 @@
-﻿import express from "express";
+import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import authRoutes from "./routes/auth.routes.js";
@@ -12,6 +12,8 @@ import commentRoutes from "./routes/comment.routes.js";
 import activityRoutes from "./routes/activity.routes.js";
 import notificationRoutes from "./routes/notification.routes.js";
 import jobRoutes from "./routes/job.routes.js";
+import integrationRoutes from "./routes/integration.routes.js";
+import inboundWebhookRoutes from "./routes/inbound-webhook.routes.js";
 
 const app = express();
 
@@ -20,7 +22,11 @@ app.use(cors({
   credentials: true,
 }));
 
+// Raw webhook body must be read before express.json().
+app.use("/api/v1/inbound-webhooks", inboundWebhookRoutes);
+
 app.use(express.json({ limit: "1mb" }));
+app.use("/api/v1/integrations/storage", express.raw({ type: ["application/octet-stream", "image/*"], limit: "5mb" }));
 app.use(cookieParser());
 
 app.get("/api/v1/health", (_req, res) => {
@@ -43,6 +49,7 @@ app.use("/api/v1/projects", activityRoutes);
 
 app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/jobs", jobRoutes);
+app.use("/api/v1/integrations", integrationRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({
@@ -57,7 +64,7 @@ app.use((
   res: express.Response,
   _next: express.NextFunction
 ) => {
-  console.error("API error:", error);
+  console.error("API error:", error instanceof Error ? error.message : "Unknown error");
 
   res.status(500).json({
     success: false,
@@ -66,3 +73,4 @@ app.use((
 });
 
 export default app;
+

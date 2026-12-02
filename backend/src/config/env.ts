@@ -20,4 +20,11 @@ export const env = {
   port,
   authSecret,
   databasePath,
+  resendApiKey: process.env.RESEND_API_KEY || "",
+  emailFrom: process.env.EMAIL_FROM || "WorkSphere <onboarding@resend.dev>",
+  awsRegion: process.env.AWS_REGION || "ap-south-1",
+  awsAccessKeyId: process.env.AWS_ACCESS_KEY_ID || "",
+  awsSecretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "",
+  s3BucketName: process.env.S3_BUCKET_NAME || "",
+  inboundWebhookSecret: process.env.INBOUND_WEBHOOK_SECRET || "",
 };

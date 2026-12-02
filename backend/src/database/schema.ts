@@ -197,3 +197,25 @@ CREATE TABLE IF NOT EXISTS analytics_snapshots (
 
 export default db;
 
+
+// Assessment 08: Third-party integrations
+db.exec(`
+  CREATE TABLE IF NOT EXISTS integration_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider TEXT NOT NULL,
+    event_id TEXT NOT NULL,
+    payload_hash TEXT NOT NULL,
+    processed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(provider, event_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS stored_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_email TEXT NOT NULL,
+    object_key TEXT NOT NULL UNIQUE,
+    filename TEXT NOT NULL,
+    content_type TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+`);
