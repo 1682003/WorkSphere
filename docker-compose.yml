@@ -1,16 +1,35 @@
 services:
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      frontend:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    networks:
+      - frontend-network
+    restart: unless-stopped
+
   frontend:
     build:
       context: ./frontend
-    ports:
-      - "3000:3000"
     environment:
       NODE_ENV: production
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@worksphere.local}
+      ADMIN_PASSWORD_HASH_B64: ${ADMIN_PASSWORD_HASH_B64:?Set ADMIN_PASSWORD_HASH_B64}
+    volumes:
+      - shared-data:/app/.data
     depends_on:
       backend:
         condition: service_healthy
     networks:
       - frontend-network
+    restart: unless-stopped
 
   backend:
     build:
@@ -27,9 +46,7 @@ services:
       S3_BUCKET_NAME: ${S3_BUCKET_NAME:-}
       INBOUND_WEBHOOK_SECRET: ${INBOUND_WEBHOOK_SECRET:?Set INBOUND_WEBHOOK_SECRET}
     volumes:
-      - backend-data:/data
-    ports:
-      - "4000:4000"
+      - shared-data:/data
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 15s
@@ -44,17 +61,17 @@ services:
     networks:
       - frontend-network
       - internal-network
+    restart: unless-stopped
 
   analytics:
     build:
       context: ./analytics-service
     environment:
       SERVICE_API_KEY: ${SERVICE_API_KEY:?Set SERVICE_API_KEY}
-    ports:
-      - "8000:8000"
     networks:
       - frontend-network
       - internal-network
+    restart: unless-stopped
 
   postgres:
     image: postgres:17-alpine
@@ -71,6 +88,7 @@ services:
       retries: 5
     networks:
       - internal-network
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
@@ -86,9 +104,12 @@ services:
       retries: 5
     networks:
       - internal-network
+    restart: unless-stopped
 
 volumes:
-  backend-data:
+  shared-data:
+    external: true
+    name: worksphere_shared-data
   postgres-data:
   redis-data:
 
@@ -96,5 +117,4 @@ networks:
   frontend-network:
   internal-network:
     internal: true
-
 

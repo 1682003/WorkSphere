@@ -54,3 +54,10 @@ python-processing/output/*
 !.env.docker.example
 
 frontend/test-results/
+
+# Local database backups
+backups/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
