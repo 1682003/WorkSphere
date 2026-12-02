@@ -30,3 +30,23 @@ pnpm-debug.log*
 # OS files
 .DS_Store
 Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+**/.venv/
+
+# Generated Python reports
+python-processing/output/*
+!python-processing/output/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+**/.venv/
+
+# Generated Python reports
+python-processing/output/*
+!python-processing/output/.gitkeep

@@ -1,0 +1,8 @@
+﻿organization_id,task_id,project_id,task_title,assigned_to,status,priority,due_date,task_created_at,task_updated_at,activity_id,actor_email,action,entity_type,entity_id,details,activity_created_at
+1,101,10,Build login page,anuj@example.com,completed,high,2026-11-25,2026-11-20,2026-11-24,ACT001,anuj@example.com,task_completed,task,101,Login page completed,2026-11-24T10:30:00
+1,102,10,Create dashboard,anuj@example.com,in_progress,high,2026-11-28,2026-11-21,2026-11-27,ACT002,anuj@example.com,task_updated,task,102,Dashboard work started,2026-11-27T11:00:00
+1,103,10,Fix navigation bug,rahul@example.com,todo,medium,2026-11-20,2026-11-18,2026-11-18,ACT003,rahul@example.com,task_created,task,103,Navigation task created,2026-11-18T09:00:00
+1,104,11,Write API documentation,rahul@example.com,completed,medium,2026-11-30,2026-11-22,2026-11-29,ACT004,rahul@example.com,task_completed,task,104,Documentation completed,2026-11-29T15:00:00
+1,105,11,Review database schema,,todo,low,2026-11-26,2026-11-23,2026-11-23,ACT005,admin@example.com,task_created,task,105,Review requested,2026-11-23T12:00:00
+1,102,10,Create dashboard,anuj@example.com,in_progress,high,2026-11-28,2026-11-21,2026-11-28,ACT006,anuj@example.com,comment_added,task,102,Added progress update,2026-11-28T13:00:00
+2,101,20,Prepare project plan,anuj@example.com,todo,medium,2026-11-29,2026-11-24,2026-11-24,ACT007,anuj@example.com,task_created,task,101,New organization task,2026-11-24T10:00:00

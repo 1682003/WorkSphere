@@ -1,0 +1,19 @@
+{
+  "report_date": "2026-12-02",
+  "rows_processed": 7,
+  "total_tasks": 6,
+  "completed_tasks": 2,
+  "overdue_tasks_count": 4,
+  "productivity_by_assignee": [
+    {"organization_id": 1, "assignee": "Unassigned", "total_tasks": 1, "completed_tasks": 0, "in_progress_tasks": 0, "todo_tasks": 1, "overdue_tasks": 1, "task_activity_count": 1, "completion_rate_percent": 0.0},
+    {"organization_id": 1, "assignee": "anuj@example.com", "total_tasks": 2, "completed_tasks": 1, "in_progress_tasks": 1, "todo_tasks": 0, "overdue_tasks": 1, "task_activity_count": 3, "completion_rate_percent": 50.0},
+    {"organization_id": 1, "assignee": "rahul@example.com", "total_tasks": 2, "completed_tasks": 1, "in_progress_tasks": 0, "todo_tasks": 1, "overdue_tasks": 1, "task_activity_count": 2, "completion_rate_percent": 50.0},
+    {"organization_id": 2, "assignee": "anuj@example.com", "total_tasks": 1, "completed_tasks": 0, "in_progress_tasks": 0, "todo_tasks": 1, "overdue_tasks": 1, "task_activity_count": 1, "completion_rate_percent": 0.0}
+  ],
+  "overdue_work": [
+    {"organization_id": 1, "task_id": 103, "project_id": 10, "task_title": "Fix navigation bug", "assigned_to": "rahul@example.com", "due_date": "2026-11-20", "status": "todo"},
+    {"organization_id": 1, "task_id": 105, "project_id": 11, "task_title": "Review database schema", "assigned_to": "Unassigned", "due_date": "2026-11-26", "status": "todo"},
+    {"organization_id": 1, "task_id": 102, "project_id": 10, "task_title": "Create dashboard", "assigned_to": "anuj@example.com", "due_date": "2026-11-28", "status": "in_progress"},
+    {"organization_id": 2, "task_id": 101, "project_id": 20, "task_title": "Prepare project plan", "assigned_to": "anuj@example.com", "due_date": "2026-11-29", "status": "todo"}
+  ]
+}
