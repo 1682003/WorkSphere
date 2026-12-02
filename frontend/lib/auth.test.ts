@@ -1,139 +1,245 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from "vitest";
+
 import bcrypt from "bcryptjs";
-import { SignJWT } from "jose";
 
 const mocks = vi.hoisted(() => ({
-  token: null as string | null,
-  cookies: vi.fn(),
-  redirect: vi.fn((path: string) => {
-    throw new Error(`REDIRECT:${path}`);
-  }),
+    accessToken: null as string | null,
+    refreshToken: null as string | null,
+    cookies: vi.fn(),
+    redirect: vi.fn((path: string) => {
+        throw new Error(`REDIRECT:${path}`);
+    }),
 }));
 
 vi.mock("next/headers", () => ({
-  cookies: mocks.cookies,
+    cookies: mocks.cookies,
 }));
 
 vi.mock("next/navigation", () => ({
-  redirect: mocks.redirect,
+    redirect: mocks.redirect,
 }));
 
 import {
-  authenticateUser,
-  getCurrentUser,
-  requireRole,
-  requireUser,
+    authenticateUser,
+    createSession,
+    destroySession,
+    getCurrentUser,
+    refreshSession,
+    requireRole,
+    requireUser,
 } from "./auth";
 
-const SECRET = "test-secret-key-that-is-at-least-32-characters-long";
+import db from "./auth-db";
 
 let passwordHash: string;
 
-async function createTestToken(email: string, role: string) {
-  return new SignJWT({ email, role })
-    .setProtectedHeader({ alg: "HS256" })
-    .setSubject(email)
-    .setIssuedAt()
-    .setExpirationTime("8h")
-    .sign(new TextEncoder().encode(SECRET));
-}
-
 describe("WorkSphere Authentication", () => {
-  beforeEach(async () => {
-    vi.clearAllMocks();
+    beforeEach(async () => {
+        vi.clearAllMocks();
 
-    passwordHash = await bcrypt.hash("Admin@123", 10);
+        mocks.accessToken = null;
+        mocks.refreshToken = null;
 
-    mocks.token = null;
+        passwordHash = await bcrypt.hash("Admin@123", 10);
 
-    process.env.AUTH_SECRET = SECRET;
-    process.env.ADMIN_EMAIL = "admin@worksphere.local";
-    process.env.ADMIN_PASSWORD_HASH_B64 =
-      Buffer.from(passwordHash).toString("base64");
+        process.env.AUTH_SECRET =
+            "test-secret-key-that-is-at-least-32-characters-long";
 
-    mocks.cookies.mockResolvedValue({
-      get: () =>
-        mocks.token ? { value: mocks.token } : undefined,
-      delete: vi.fn(),
-      set: vi.fn(),
+        process.env.ADMIN_EMAIL = "admin@worksphere.local";
+
+        process.env.ADMIN_PASSWORD_HASH_B64 =
+            Buffer.from(passwordHash).toString("base64");
+
+        db.prepare("DELETE FROM auth_refresh_tokens").run();
+        db.prepare("DELETE FROM auth_sessions").run();
+
+        mocks.cookies.mockResolvedValue({
+            get: (name: string) => {
+                if (name === "worksphere_session" && mocks.accessToken) {
+                    return { value: mocks.accessToken };
+                }
+
+                if (name === "worksphere_refresh" && mocks.refreshToken) {
+                    return { value: mocks.refreshToken };
+                }
+
+                return undefined;
+            },
+
+            set: (name: string, value: string) => {
+                if (name === "worksphere_session") {
+                    mocks.accessToken = value;
+                }
+
+                if (name === "worksphere_refresh") {
+                    mocks.refreshToken = value;
+                }
+            },
+
+            delete: (name: string) => {
+                if (name === "worksphere_session") {
+                    mocks.accessToken = null;
+                }
+
+                if (name === "worksphere_refresh") {
+                    mocks.refreshToken = null;
+                }
+            },
+        });
     });
-  });
 
-  it("should authenticate a user with correct credentials", async () => {
-    const user = await authenticateUser(
-      "admin@worksphere.local",
-      "Admin@123"
-    );
+    it("authenticates correct credentials", async () => {
+        const user = await authenticateUser(
+            "admin@worksphere.local",
+            "Admin@123"
+        );
 
-    expect(user).toEqual({
-      email: "admin@worksphere.local",
-      role: "platform_admin",
+        expect(user).toEqual({
+            email: "admin@worksphere.local",
+            role: "platform_admin",
+        });
     });
-  });
 
-  it("should reject an incorrect password", async () => {
-    const user = await authenticateUser(
-      "admin@worksphere.local",
-      "WrongPassword"
-    );
+    it("rejects incorrect passwords", async () => {
+        const user = await authenticateUser(
+            "admin@worksphere.local",
+            "WrongPassword"
+        );
 
-    expect(user).toBeNull();
-  });
-
-  it("should reject an unknown email", async () => {
-    const user = await authenticateUser(
-      "unknown@example.com",
-      "Admin@123"
-    );
-
-    expect(user).toBeNull();
-  });
-
-  it("should return null when no session exists", async () => {
-    const user = await getCurrentUser();
-
-    expect(user).toBeNull();
-  });
-
-  it("should return the user from a valid session", async () => {
-    mocks.token = await createTestToken(
-      "admin@worksphere.local",
-      "platform_admin"
-    );
-
-    const user = await getCurrentUser();
-
-    expect(user).toEqual({
-      email: "admin@worksphere.local",
-      role: "platform_admin",
+        expect(user).toBeNull();
     });
-  });
 
-  it("should reject a token with an incorrect role", async () => {
-    mocks.token = await createTestToken(
-      "admin@worksphere.local",
-      "member"
-    );
+    it("rejects unknown users", async () => {
+        const user = await authenticateUser(
+            "unknown@example.com",
+            "Admin@123"
+        );
 
-    const user = await getCurrentUser();
+        expect(user).toBeNull();
+    });
 
-    expect(user).toBeNull();
-  });
+    it("creates an authenticated session", async () => {
+        await createSession({
+            email: "admin@worksphere.local",
+            role: "platform_admin",
+        });
 
-  it("should redirect unauthenticated users to login", async () => {
-    await expect(requireUser()).rejects.toThrow(
-      "REDIRECT:/login"
-    );
-  });
+        expect(mocks.accessToken).toBeTruthy();
+        expect(mocks.refreshToken).toBeTruthy();
 
-  it("should reject users without the required role", async () => {
-    mocks.token = await createTestToken(
-      "admin@worksphere.local",
-      "platform_admin"
-    );
+        expect(
+            db.prepare("SELECT COUNT(*) AS count FROM auth_sessions")
+                .get()
+        ).toEqual({ count: 1 });
 
-    await expect(
-      requireRole(["member"])
-    ).rejects.toThrow("REDIRECT:/unauthorized");
-  });
+        expect(
+            db.prepare("SELECT COUNT(*) AS count FROM auth_refresh_tokens")
+                .get()
+        ).toEqual({ count: 1 });
+    });
+
+    it("returns the current user from a valid session", async () => {
+        await createSession({
+            email: "admin@worksphere.local",
+            role: "platform_admin",
+        });
+
+        const user = await getCurrentUser();
+
+        expect(user).toEqual({
+            email: "admin@worksphere.local",
+            role: "platform_admin",
+        });
+    });
+
+    it("returns null when no session exists", async () => {
+        const user = await getCurrentUser();
+
+        expect(user).toBeNull();
+    });
+
+    it("rotates refresh tokens successfully", async () => {
+        await createSession({
+            email: "admin@worksphere.local",
+            role: "platform_admin",
+        });
+
+        const oldRefreshToken = mocks.refreshToken;
+
+        const success = await refreshSession();
+
+        expect(success).toBe(true);
+
+        expect(mocks.refreshToken).not.toBe(oldRefreshToken);
+
+        expect(mocks.accessToken).toBeTruthy();
+
+        const tokenCount = db.prepare(`
+            SELECT COUNT(*) AS count
+            FROM auth_refresh_tokens
+        `).get() as { count: number };
+
+        expect(tokenCount.count).toBe(2);
+    });
+
+    it("revokes the session when an old refresh token is reused", async () => {
+        await createSession({
+            email: "admin@worksphere.local",
+            role: "platform_admin",
+        });
+
+        const oldRefreshToken = mocks.refreshToken;
+
+        await refreshSession();
+
+        // Simulate reuse of the previously rotated token.
+        mocks.refreshToken = oldRefreshToken;
+
+        const success = await refreshSession();
+
+        expect(success).toBe(false);
+
+        const user = await getCurrentUser();
+
+        expect(user).toBeNull();
+    });
+
+    it("revokes the session on logout", async () => {
+        await createSession({
+            email: "admin@worksphere.local",
+            role: "platform_admin",
+        });
+
+        await destroySession();
+
+        expect(mocks.accessToken).toBeNull();
+        expect(mocks.refreshToken).toBeNull();
+
+        const user = await getCurrentUser();
+
+        expect(user).toBeNull();
+    });
+
+    it("redirects unauthenticated users to login", async () => {
+        await expect(requireUser()).rejects.toThrow(
+            "REDIRECT:/login"
+        );
+    });
+
+    it("rejects users without the required role", async () => {
+        await createSession({
+            email: "admin@worksphere.local",
+            role: "platform_admin",
+        });
+
+        await expect(
+            requireRole(["member"])
+        ).rejects.toThrow("REDIRECT:/unauthorized");
+    });
 });

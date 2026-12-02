@@ -5,7 +5,7 @@ import { SignJWT } from "jose";
 
 let request: any;
 let app: any;
-
+let testOrganizationId: number;
 const SECRET =
   "test-secret-key-for-worksphere-automated-tests-123456";
 
@@ -123,6 +123,7 @@ describe("WorkSphere API", () => {
 
     expect(response.status).toBe(201);
     expect(response.body.success).toBe(true);
+    testOrganizationId = response.body.data.id;
   });
 
   it("should return 404 for unknown API routes", async () => {
@@ -130,4 +131,18 @@ describe("WorkSphere API", () => {
 
     expect(response.status).toBe(404);
   });
+});
+
+it("should block members from accessing another organization's projects", async () => {
+  const token = await createToken(
+    "outsider@test.com",
+    "member"
+  );
+
+  const response = await request(app)
+    .get(`/api/v1/projects/organizations/${testOrganizationId}`)
+    .set("Cookie", `worksphere_session=${token}`);
+
+  expect(response.status).toBe(403);
+  expect(response.body.success).toBe(false);
 });
