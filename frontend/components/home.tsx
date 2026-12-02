@@ -623,14 +623,15 @@ async function saveProject(e: React.FormEvent<HTMLFormElement>) {
 }
 
 function MyTasksPage() {
-    type Task = {
-        id: number;
-        title: string;
-        project: string;
-        priority: string;
-        status: string;
-        assigned_to: string | null;
-    };
+   type Task = {
+    id: number;
+    title: string;
+    project: string;
+    priority: string;
+    status: string;
+    assigned_to: string | null;
+    version: number;
+};
 
     type Project = {
         id: number;
@@ -797,36 +798,44 @@ function MyTasksPage() {
         }
     }
 
-    async function updateStatus(id: number, currentStatus: string) {
-        const newStatus =
-            currentStatus === "Completed" ? "Pending" : "Completed";
+   async function updateStatus(
+    id: number,
+    currentStatus: string,
+    version: number
+) {
+    const newStatus =
+        currentStatus === "Completed" ? "Pending" : "Completed";
 
-        try {
-            setError("");
+    try {
+        setError("");
 
-            const response = await fetch(`/api/tasks/${id}`, {
-                method: "PATCH",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({ status: newStatus }),
-            });
+        const response = await fetch(`/api/tasks/${id}`, {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                status: newStatus,
+                expectedVersion: version,
+            }),
+        });
 
-            const data = await response.json();
+        const data = await response.json();
 
-            if (!response.ok) {
-                throw new Error(data.error || "Unable to update task.");
-            }
-
-            await loadTasks();
-        } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Something went wrong."
-            );
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to update task.");
         }
+
+        await loadTasks();
+    } catch (err) {
+        setError(
+            err instanceof Error
+                ? err.message
+                : "Something went wrong."
+        );
+        await loadTasks();
     }
+}
 
     async function changeAssignee(id: number, email: string) {
         try {
@@ -838,8 +847,9 @@ function MyTasksPage() {
                     "Content-Type": "application/json",
                 },
                 body: JSON.stringify({
-                    assignedTo: email || null,
-                }),
+    assignedTo: email || null,
+    expectedVersion: tasks.find((task) => task.id === id)?.version,
+}),
             });
 
             const data = await response.json();
@@ -1062,8 +1072,8 @@ function MyTasksPage() {
 
                                     <button
                                         onClick={() =>
-                                            updateStatus(task.id, task.status)
-                                        }
+    updateStatus(task.id, task.status, task.version)
+}
                                         className="rounded-lg bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
                                     >
                                         {task.status === "Completed"

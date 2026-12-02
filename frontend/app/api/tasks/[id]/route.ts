@@ -97,7 +97,12 @@ export async function PATCH(
         const existing = db.prepare(
             "SELECT * FROM tasks WHERE id = ?"
         ).get(taskId) as
-            | { id: number; assigned_to: string | null }
+            | {
+                id: number;
+                assigned_to: string | null;
+                version: number;
+                status: string;
+            }
             | undefined;
 
         if (!existing) {
@@ -131,16 +136,22 @@ export async function PATCH(
 
         const result = taskUpdateSchema.safeParse(body);
 
-        if (!result.success || Object.keys(result.data).length === 0) {
+        if (!result.success) {
             return NextResponse.json(
-                { error: "Invalid or empty update data." },
+                { error: "Invalid update data or missing expectedVersion." },
                 { status: 400 }
             );
         }
 
-        const fields = result.data;
+        const { expectedVersion, ...fields } = result.data;
 
-        // Members can update only the status of their own tasks.
+        if (Object.keys(fields).length === 0) {
+            return NextResponse.json(
+                { error: "No task changes provided." },
+                { status: 400 }
+            );
+        }
+
         if (!isManager) {
             if (
                 Object.keys(fields).some((field) => field !== "status") ||
@@ -190,18 +201,79 @@ export async function PATCH(
             updates.assigned_to = fields.assignedTo?.toLowerCase() ?? null;
         }
 
+        const activityEntries: Array<{
+            action: string;
+            oldValue: string | null;
+            newValue: string | null;
+        }> = [];
+
+        if (fields.status !== undefined && fields.status !== existing.status) {
+            activityEntries.push({
+                action: "status_updated",
+                oldValue: existing.status,
+                newValue: fields.status,
+            });
+        }
+
+        if (
+            fields.assignedTo !== undefined &&
+            (fields.assignedTo?.toLowerCase() ?? null) !== existing.assigned_to
+        ) {
+            activityEntries.push({
+                action: "assignee_updated",
+                oldValue: existing.assigned_to,
+                newValue: fields.assignedTo?.toLowerCase() ?? null,
+            });
+        }
+
         const columns = Object.keys(updates);
 
-        const query = `
-            UPDATE tasks
-            SET ${columns.map((field) => `${field} = ?`).join(", ")}
-            WHERE id = ?
-        `;
+        const updateTask = db.transaction(() => {
+            const updateResult = db.prepare(`
+                UPDATE tasks
+                SET ${columns.map((field) => `${field} = ?`).join(", ")},
+                    version = version + 1
+                WHERE id = ? AND version = ?
+            `).run(
+                ...Object.values(updates),
+                taskId,
+                expectedVersion
+            );
 
-        db.prepare(query).run(
-            ...Object.values(updates),
-            taskId
-        );
+            if (updateResult.changes === 0) {
+                return false;
+            }
+
+            const insertActivity = db.prepare(`
+                INSERT INTO task_activity
+                (task_id, actor_email, action, old_value, new_value)
+                VALUES (?, ?, ?, ?, ?)
+            `);
+
+            for (const entry of activityEntries) {
+                insertActivity.run(
+                    taskId,
+                    user.email,
+                    entry.action,
+                    entry.oldValue,
+                    entry.newValue
+                );
+            }
+
+            return true;
+        });
+
+        const updated = updateTask();
+
+        if (!updated) {
+            return NextResponse.json(
+                {
+                    error: "This task was modified by someone else. Refresh and try again.",
+                    code: "TASK_VERSION_CONFLICT",
+                },
+                { status: 409 }
+            );
+        }
 
         const task = db.prepare(
             "SELECT * FROM tasks WHERE id = ?"

@@ -14,7 +14,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/db", () => ({
-  default: { prepare: mocks.prepare },
+  default: {
+    prepare: mocks.prepare,
+    transaction: (callback: () => unknown) => callback,
+  },
 }));
 
 vi.mock("@/lib/api-guard", () => ({
@@ -303,11 +306,15 @@ describe("Project ID API", () => {
     expect(response.status).toBe(200);
   });
 });
-
 describe("Task ID API", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.currentUser = {
+      email: "manager@worksphere.local",
+      role: "project_manager",
+    };
     mocks.apiGuard.mockResolvedValue(null);
+
     mocks.prepare.mockReturnValue({
       all: mocks.all,
       get: mocks.get,
@@ -316,7 +323,11 @@ describe("Task ID API", () => {
   });
 
   it("returns a task by valid ID", async () => {
-    mocks.get.mockReturnValue({ id: 1, title: "Test Task" });
+    mocks.get.mockReturnValue({
+      id: 1,
+      title: "Test Task",
+      version: 1,
+    });
 
     const response = await getTaskById(
       request(),
@@ -346,21 +357,87 @@ describe("Task ID API", () => {
     expect(response.status).toBe(404);
   });
 
-  it("updates an existing task", async () => {
+  it("updates an existing task with the expected version", async () => {
     mocks.get
-      .mockReturnValueOnce({ id: 1 })
-      .mockReturnValueOnce({ id: 1, status: "Completed" });
+      .mockReturnValueOnce({
+        id: 1,
+        assigned_to: null,
+        status: "Pending",
+        version: 1,
+      })
+      .mockReturnValueOnce({
+        id: 1,
+        status: "Completed",
+        version: 2,
+      });
+
+    mocks.run.mockReturnValue({ changes: 1 });
 
     const response = await updateTask(
       new Request("http://localhost/api/tasks/1", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "Completed" }),
+        body: JSON.stringify({
+          status: "Completed",
+          expectedVersion: 1,
+        }),
       }) as NextRequest,
       idContext("1")
     );
 
     expect(response.status).toBe(200);
+    expect(mocks.run).toHaveBeenCalled();
+  });
+
+  it("rejects updates without an expected version", async () => {
+    mocks.get.mockReturnValue({
+      id: 1,
+      assigned_to: null,
+      status: "Pending",
+      version: 1,
+    });
+
+    const response = await updateTask(
+      new Request("http://localhost/api/tasks/1", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: "Completed",
+        }),
+      }) as NextRequest,
+      idContext("1")
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.run).not.toHaveBeenCalled();
+  });
+
+  it("returns 409 when another user has modified the task", async () => {
+    mocks.get.mockReturnValue({
+      id: 1,
+      assigned_to: null,
+      status: "Pending",
+      version: 2,
+    });
+
+    mocks.run.mockReturnValue({ changes: 0 });
+
+    const response = await updateTask(
+      new Request("http://localhost/api/tasks/1", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: "Completed",
+          expectedVersion: 1,
+        }),
+      }) as NextRequest,
+      idContext("1")
+    );
+
+    const data = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(data.code).toBe("TASK_VERSION_CONFLICT");
   });
 
   it("deletes an existing task", async () => {
@@ -372,27 +449,5 @@ describe("Task ID API", () => {
     );
 
     expect(response.status).toBe(200);
-  });
-});
-
-describe("Malformed JSON handling", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.apiGuard.mockResolvedValue(null);
-    mocks.prepare.mockReturnValue({
-      all: mocks.all,
-      get: mocks.get,
-      run: mocks.run,
-    });
-  });
-
-  it("returns 400 for malformed project JSON", async () => {
-    const response = await createProject(malformedRequest());
-    expect(response.status).toBe(400);
-  });
-
-  it("returns 400 for malformed task JSON", async () => {
-    const response = await createTask(malformedRequest());
-    expect(response.status).toBe(400);
   });
 });

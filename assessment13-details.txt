@@ -1,0 +1,551 @@
+﻿
+========== backend\src\app.ts ==========
+import express from "express";
+import cors from "cors";
+import cookieParser from "cookie-parser";
+import authRoutes from "./routes/auth.routes.js";
+import organizationRoutes from "./routes/organization.routes.js";
+import invitationRoutes from "./routes/invitation.routes.js";
+import teamRoutes from "./routes/team.routes.js";
+import projectRoutes from "./routes/project.routes.js";
+import milestoneRoutes from "./routes/milestone.routes.js";
+import taskRoutes from "./routes/task.routes.js";
+import commentRoutes from "./routes/comment.routes.js";
+import activityRoutes from "./routes/activity.routes.js";
+import notificationRoutes from "./routes/notification.routes.js";
+import jobRoutes from "./routes/job.routes.js";
+import integrationRoutes from "./routes/integration.routes.js";
+import inboundWebhookRoutes from "./routes/inbound-webhook.routes.js";
+
+const app = express();
+
+app.use(cors({
+  origin: "http://localhost:3000",
+  credentials: true,
+}));
+
+// Raw webhook body must be read before express.json().
+app.use("/api/v1/inbound-webhooks", inboundWebhookRoutes);
+
+app.use(express.json({ limit: "1mb" }));
+app.use("/api/v1/integrations/storage", express.raw({ type: ["application/octet-stream", "image/*"], limit: "5mb" }));
+app.use(cookieParser());
+
+app.get("/api/v1/health", (_req, res) => {
+  res.json({
+    success: true,
+    message: "WorkSphere API is running.",
+    version: "1.0.0",
+  });
+});
+
+app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/organizations", organizationRoutes);
+app.use("/api/v1/invitations", invitationRoutes);
+app.use("/api/v1/teams", teamRoutes);
+app.use("/api/v1/projects", projectRoutes);
+app.use("/api/v1/projects", milestoneRoutes);
+app.use("/api/v1/projects", taskRoutes);
+app.use("/api/v1/projects", commentRoutes);
+app.use("/api/v1/projects", activityRoutes);
+
+app.use("/api/v1/notifications", notificationRoutes);
+app.use("/api/v1/jobs", jobRoutes);
+app.use("/api/v1/integrations", integrationRoutes);
+
+app.use((_req, res) => {
+  res.status(404).json({
+    success: false,
+    message: "API endpoint not found.",
+  });
+});
+
+app.use((
+  error: unknown,
+  _req: express.Request,
+  res: express.Response,
+  _next: express.NextFunction
+) => {
+  console.error("API error:", error instanceof Error ? error.message : "Unknown error");
+
+  res.status(500).json({
+    success: false,
+    message: "Internal server error.",
+  });
+});
+
+export default app;
+
+
+========== E:\WorkSphere\backend\src\controllers\activity.controller.ts ==========
+import type { Request, Response } from "express";
+import { listProjectActivity } from "../services/activity.service.js";
+
+export function getProjectActivityController(req: Request, res: Response) {
+  try {
+    const activity = listProjectActivity(Number(req.params.projectId));
+    return res.json({ success: true, data: activity });
+  } catch {
+    return res.status(500).json({ success: false, message: "Unable to fetch activity" });
+  }
+}
+
+========== E:\WorkSphere\backend\src\controllers\comment.controller.ts ==========
+import type { Request, Response } from "express";
+import { addComment, listComments } from "../services/comment.service.js";
+
+export function createCommentController(req: Request, res: Response) {
+  try {
+    const projectId = Number(req.params.projectId);
+    const { content, taskId } = req.body;
+
+    const comment = addComment(projectId, req.user!.email, content, taskId);
+    return res.status(201).json({ success: true, data: comment });
+  } catch {
+    return res.status(400).json({ success: false, message: "Unable to create comment" });
+  }
+}
+
+export function getCommentsController(req: Request, res: Response) {
+  try {
+    const comments = listComments(Number(req.params.projectId));
+    return res.json({ success: true, data: comments });
+  } catch {
+    return res.status(500).json({ success: false, message: "Unable to fetch comments" });
+  }
+}
+
+========== E:\WorkSphere\backend\src\controllers\invitation.controller.ts ==========
+import { Request, Response, NextFunction } from "express";
+import * as service from "../services/invitation.service.js";
+
+export function create(req: Request, res: Response, next: NextFunction) {
+  try {
+    const result = service.createInvitation(
+      Number(req.params.organizationId),
+      req.body.email,
+      req.body.role,
+      req.user!.email
+    );
+
+    res.status(201).json({
+      success: true,
+      data: result.invitation,
+      invitationToken: result.invitationToken,
+      note: "Demo token returned because email delivery is not configured.",
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function list(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({
+      success: true,
+      data: service.listInvitations(Number(req.params.organizationId)),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function accept(req: Request, res: Response) {
+  try {
+    const result = service.acceptInvitation(
+      req.body.token,
+      req.user!.email
+    );
+
+    res.json({ success: true, data: result });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+
+    const status = message === "INVITATION_EMAIL_MISMATCH" ? 403 : 400;
+
+    res.status(status).json({
+      success: false,
+      message: "Invitation could not be accepted.",
+    });
+  }
+}
+
+========== E:\WorkSphere\backend\src\controllers\milestone.controller.ts ==========
+import { Request, Response, NextFunction } from "express";
+import * as service from "../services/milestone.service.js";
+
+export function create(req: Request, res: Response, next: NextFunction) {
+  try {
+    const milestone = service.createMilestone(
+      Number(req.params.projectId),
+      req.body.name,
+      req.body.description,
+      req.body.dueDate ?? null,
+      req.body.status
+    );
+
+    res.status(201).json({ success: true, data: milestone });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function list(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({
+      success: true,
+      data: service.listMilestones(Number(req.params.projectId)),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function update(req: Request, res: Response, next: NextFunction) {
+  try {
+    const milestone = service.getMilestone(Number(req.params.milestoneId));
+
+    if (!milestone || milestone.project_id !== Number(req.params.projectId)) {
+      res.status(404).json({ success: false, message: "Milestone not found." });
+      return;
+    }
+
+    const result = service.updateMilestone(milestone.id, req.body);
+
+    if (!result) {
+      res.status(400).json({ success: false, message: "No valid fields supplied." });
+      return;
+    }
+
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function remove(req: Request, res: Response, next: NextFunction) {
+  try {
+    const milestone = service.getMilestone(Number(req.params.milestoneId));
+
+    if (!milestone || milestone.project_id !== Number(req.params.projectId)) {
+      res.status(404).json({ success: false, message: "Milestone not found." });
+      return;
+    }
+
+    service.deleteMilestone(milestone.id);
+    res.json({ success: true, message: "Milestone deleted successfully." });
+  } catch (error) {
+    next(error);
+  }
+}
+
+========== E:\WorkSphere\backend\src\controllers\organization.controller.ts ==========
+import { Request, Response, NextFunction } from "express";
+import * as service from "../services/organization.service.js";
+
+export function create(req: Request, res: Response, next: NextFunction) {
+  try {
+    const organization = service.createOrganization(
+      req.body.name,
+      req.body.description,
+      req.user!.email
+    );
+
+    res.status(201).json({ success: true, data: organization });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function list(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({
+      success: true,
+      data: service.getOrganizations(req.user!.email, req.user!.role),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+========== E:\WorkSphere\backend\src\controllers\project.controller.ts ==========
+import { Request, Response, NextFunction } from "express";
+import * as service from "../services/project.service.js";
+
+export function create(req: Request, res: Response, next: NextFunction) {
+  try {
+    const project = service.createProject(
+      Number(req.params.organizationId),
+      req.body.name,
+      req.body.description,
+      req.body.priority,
+      req.user!.email
+    );
+
+    res.status(201).json({ success: true, data: project });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function list(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({
+      success: true,
+      data: service.listProjects(Number(req.params.organizationId)),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function update(req: Request, res: Response, next: NextFunction) {
+  try {
+    const project = service.updateProject(
+      Number(req.params.projectId),
+      req.body
+    );
+
+    res.json({ success: true, data: project });
+  } catch (error) {
+    if (error instanceof Error && error.message === "PROJECT_VERSION_CONFLICT") {
+      res.status(409).json({
+        success: false,
+        message: "Project was modified by another user. Refresh and try again.",
+      });
+      return;
+    }
+
+    next(error);
+  }
+}
+
+export function remove(req: Request, res: Response, next: NextFunction) {
+  try {
+    service.deleteProject(Number(req.params.projectId));
+    res.json({ success: true, message: "Project deleted successfully." });
+  } catch (error) {
+    next(error);
+  }
+}
+
+
+========== E:\WorkSphere\backend\src\controllers\task.controller.ts ==========
+import { Request, Response, NextFunction } from "express";
+import * as service from "../services/task.service.js";
+
+export function create(req: Request, res: Response, next: NextFunction) {
+  try {
+    const task = service.createTask({
+      projectId: Number(req.params.projectId),
+      milestoneId: req.body.milestoneId ?? null,
+      title: req.body.title,
+      description: req.body.description,
+      assignedTo: req.body.assignedTo?.toLowerCase() ?? null,
+      priority: req.body.priority,
+      dueDate: req.body.dueDate ?? null,
+      createdBy: req.user!.email,
+    });
+
+    res.status(201).json({ success: true, data: task });
+  } catch (error) {
+    if (error instanceof Error &&
+      ["INVALID_MILESTONE", "ASSIGNEE_NOT_MEMBER"].includes(error.message)) {
+      res.status(400).json({
+        success: false,
+        message: error.message === "INVALID_MILESTONE"
+          ? "Milestone does not belong to this project."
+          : "Assignee is not a member of this organization.",
+      });
+      return;
+    }
+    next(error);
+  }
+}
+
+export function list(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({
+      success: true,
+      data: service.listTasks(Number(req.params.projectId)),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function updateStatus(req: Request, res: Response, next: NextFunction) {
+  try {
+    const task = service.getTask(Number(req.params.taskId));
+
+    if (!task || task.project_id !== Number(req.params.projectId)) {
+      res.status(404).json({ success: false, message: "Task not found." });
+      return;
+    }
+
+    const elevated = ["platform_admin", "organization_owner", "project_manager"]
+      .includes(req.user!.role);
+
+    if (!elevated && task.assigned_to !== req.user!.email) {
+      res.status(403).json({
+        success: false,
+        message: "You can only update tasks assigned to you.",
+      });
+      return;
+    }
+
+    const updated = service.updateTaskStatus(task.id, req.body.status);
+    res.json({ success: true, data: updated });
+  } catch (error) {
+    next(error);
+  }
+}
+
+========== E:\WorkSphere\backend\src\controllers\team.controller.ts ==========
+import { Request, Response, NextFunction } from "express";
+import * as service from "../services/team.service.js";
+
+export function create(req: Request, res: Response, next: NextFunction) {
+  try {
+    const result = service.createTeam(
+      Number(req.params.organizationId),
+      req.body.name,
+      req.body.description,
+      req.user!.email
+    );
+
+    res.status(201).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function list(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({
+      success: true,
+      data: service.listTeams(Number(req.params.organizationId)),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function addMember(req: Request, res: Response, next: NextFunction) {
+  try {
+    const result = service.addTeamMember(
+      Number(req.params.teamId),
+      req.body.email.toLowerCase()
+    );
+
+    if (!result) {
+      res.status(404).json({ success: false, message: "Team not found." });
+      return;
+    }
+
+    res.status(201).json({ success: true, data: result });
+  } catch (error) {
+    if (error instanceof Error && error.message === "USER_NOT_ORGANIZATION_MEMBER") {
+      res.status(400).json({
+        success: false,
+        message: "User must belong to the organization before joining a team.",
+      });
+      return;
+    }
+    next(error);
+  }
+}
+
+export function members(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({
+      success: true,
+      data: service.listTeamMembers(Number(req.params.teamId)),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+========== E:\WorkSphere\backend\src\validators\comment.validator.ts ==========
+import { z } from "zod";
+
+export const commentSchema = z.object({
+  content: z.string().trim().min(1).max(2000),
+  taskId: z.number().int().positive().optional(),
+});
+
+========== E:\WorkSphere\backend\src\validators\invitation.validator.ts ==========
+import { z } from "zod";
+
+export const invitationSchema = z.object({
+  email: z.string().trim().email().max(254),
+  role: z.enum(["project_manager", "member"]),
+});
+
+========== E:\WorkSphere\backend\src\validators\milestone.validator.ts ==========
+import { z } from "zod";
+
+export const milestoneSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  description: z.string().trim().max(1000).default(""),
+  dueDate: z.string().date().optional(),
+  status: z.enum(["pending", "in_progress", "completed"]).default("pending"),
+});
+
+========== E:\WorkSphere\backend\src\validators\organization.validator.ts ==========
+import { z } from "zod";
+
+export const organizationSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  description: z.string().trim().max(500).default(""),
+});
+
+========== E:\WorkSphere\backend\src\validators\project.validator.ts ==========
+import { z } from "zod";
+
+export const projectSchema = z.object({
+  name: z.string().min(2).max(120),
+  description: z.string().max(1000).default(""),
+  priority: z.enum(["low", "medium", "high"]).default("medium"),
+});
+
+export const projectUpdateSchema = z.object({
+  name: z.string().min(2).max(120).optional(),
+  description: z.string().max(1000).optional(),
+  priority: z.enum(["low", "medium", "high"]).optional(),
+  expectedVersion: z.number().int().positive(),
+}).refine(
+  data => ["name", "description", "priority"].some(
+    field => data[field as keyof typeof data] !== undefined
+  ),
+  { message: "At least one project field is required." }
+);
+
+========== E:\WorkSphere\backend\src\validators\task.validator.ts ==========
+import { z } from "zod";
+
+export const taskSchema = z.object({
+  title: z.string().trim().min(2).max(200),
+  description: z.string().trim().max(2000).default(""),
+  assignedTo: z.string().trim().email().optional(),
+  milestoneId: z.number().int().positive().optional(),
+  priority: z.enum(["low", "medium", "high"]).default("medium"),
+  dueDate: z.string().date().optional(),
+});
+
+export const taskStatusSchema = z.object({
+  status: z.enum(["todo", "in_progress", "completed"]),
+});
+
+========== E:\WorkSphere\backend\src\validators\team.validator.ts ==========
+import { z } from "zod";
+
+export const teamSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  description: z.string().trim().max(500).default(""),
+});
+
+export const teamMemberSchema = z.object({
+  email: z.string().trim().email().max(254),
+});

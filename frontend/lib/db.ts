@@ -62,6 +62,32 @@ if (!taskColumns.some((column) => column.name === "assigned_to")) {
         ADD COLUMN assigned_to TEXT DEFAULT NULL
     `);
 }
+// Add optimistic concurrency support to existing tasks.
+const refreshedTaskColumns = db
+    .prepare("PRAGMA table_info(tasks)")
+    .all() as Array<{ name: string }>;
+
+if (!refreshedTaskColumns.some((column) => column.name === "version")) {
+    db.exec(
+        "ALTER TABLE tasks ADD COLUMN version INTEGER NOT NULL DEFAULT 1"
+    );
+}
+
+// Maintain an audit trail for task changes.
+db.exec(`
+    CREATE TABLE IF NOT EXISTS task_activity (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        task_id INTEGER NOT NULL,
+        actor_email TEXT NOT NULL,
+        action TEXT NOT NULL,
+        old_value TEXT,
+        new_value TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_task_activity_task_id
+    ON task_activity(task_id);
+`);
 
 const projectCount = db
     .prepare("SELECT COUNT(*) AS count FROM projects")

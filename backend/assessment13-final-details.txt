@@ -1,0 +1,24 @@
+﻿
+========== API TEST SETUP ==========
+
+========== NOTIFICATION DATABASE SCHEMA ==========
+> E:\WorkSphere\backend\src\database\schema.ts:175:CREATE TABLE IF NOT EXISTS notifications (
+  E:\WorkSphere\backend\src\database\schema.ts:176:    id INTEGER PRIMARY KEY AUTOINCREMENT,
+  E:\WorkSphere\backend\src\database\schema.ts:177:    job_key TEXT NOT NULL UNIQUE,
+  E:\WorkSphere\backend\src\database\schema.ts:178:    recipient_email TEXT NOT NULL,
+  E:\WorkSphere\backend\src\database\schema.ts:179:    event_type TEXT NOT NULL DEFAULT 'general',
+  E:\WorkSphere\backend\src\database\schema.ts:180:    message TEXT NOT NULL,
+  E:\WorkSphere\backend\src\database\schema.ts:181:    entity_id INTEGER,
+  E:\WorkSphere\backend\src\database\schema.ts:182:    is_read INTEGER NOT NULL DEFAULT 0,
+  E:\WorkSphere\backend\src\database\schema.ts:183:    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  E:\WorkSphere\backend\src\database\schema.ts:184:);
+  E:\WorkSphere\backend\src\database\schema.ts:185:
+  E:\WorkSphere\backend\src\database\schema.ts:186:CREATE INDEX IF NOT EXISTS idx_notifications_recipient
+  E:\WorkSphere\backend\src\database\schema.ts:187:ON notifications(recipient_email, is_read);
+  E:\WorkSphere\backend\src\database\schema.ts:188:
+  E:\WorkSphere\backend\src\database\schema.ts:189:CREATE TABLE IF NOT EXISTS analytics_snapshots (
+  E:\WorkSphere\backend\src\database\schema.ts:190:    project_id INTEGER PRIMARY KEY,
+
+========== AUTH MIDDLEWARE ==========
+
+========== SERVER ==========

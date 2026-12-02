@@ -112,7 +112,7 @@ describe("Task validation", () => {
   });
 
   it("rejects an empty task update", () => {
-    expect(taskUpdateSchema.safeParse({}).success).toBe(true);
+    expect(taskUpdateSchema.safeParse({}).success).toBe(false);
   });
 
   it("rejects an invalid task update status", () => {

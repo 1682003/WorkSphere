@@ -36,4 +36,5 @@ export const taskUpdateSchema = z.object({
     priority: z.enum(["Low", "Medium", "High"]).optional(),
     status: z.enum(["Pending", "In Progress", "Completed"]).optional(),
     assignedTo: assignedToSchema.optional(),
+    expectedVersion: z.number().int().positive(),
 });
