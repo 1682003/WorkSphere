@@ -1,80 +1,143 @@
-﻿# WorkSphere Test Results
+WorkSphere Test Results
 
-## Test Environment
+Verification Environment
 
-- Node.js: v24.14.1
-- Next.js: 16.4.6
-- Test runner: Vitest
+OS: Windows 11
 
-## Automated Test Summary
+Node.js: v24.14.1
 
-| Test File | Passed |
-|---|---:|
-| lib/auth.test.ts | 8 |
-| lib/validation.test.ts | 14 |
-| lib/api-guard.test.ts | 4 |
-| app/api/api.test.ts | 22 |
-| **Total** | **48** |
+Frontend: Next.js 16.4.6
 
-Result: 4 test files passed, 48 tests passed, 0 failed.
+Test runner: Vitest
 
-## Areas Tested
+Latest Verified Automated Tests
 
-### Authentication
-- Valid and invalid credentials.
-- Session verification.
-- Invalid session data.
-- Role validation.
+Component
 
-### Input Validation
-- Valid and invalid project data.
-- Valid and invalid task data.
-- Required fields and field limits.
-- Invalid status and priority values.
+Test Files
 
-### API Authorization
-- Unauthenticated requests.
-- Authorized roles.
-- Unauthorized roles.
+Tests Passed
 
-### Project and Task APIs
-- Listing resources.
-- Creating resources.
-- Updating resources.
-- Deleting resources.
-- Invalid input.
-- Missing resources.
-- Invalid IDs.
-- Malformed JSON.
-- Project deletion conflict when tasks exist.
+Failed
 
-## Manual Browser Testing
+Frontend
 
-The following workflows were manually verified:
+5
 
-- Manager login.
-- Task creation and assignment to a configured member.
-- Member sees assigned tasks.
-- Member cannot see unassigned tasks.
-- Member updates the status of an assigned task.
-- Task status remains saved after refreshing the page.
-- Manager can see the updated task status.
-- Members receive access denied when opening restricted Projects and Team pages.
+53
 
-## Additional Quality Checks
+0
 
-| Command | Result |
-|---|---|
-| `npm test` | Passed |
-| `npm run lint` | Passed |
-| `npm run build` | Passed |
+Backend
 
-## Testing Note
+5
 
-API route-handler tests use mocked dependencies. They do not replace complete end-to-end testing against a live database.
+31
 
-Manual browser tests were performed separately.
+0
 
-## Verification Date
+Total
 
-1 December 2026.
+10
+
+84
+
+0
+
+Frontend
+
+Command: cd frontend && npm test
+
+Result: 5 test files passed, 53 tests passed.
+
+Coverage areas:
+
+Authentication and session handling
+
+Input validation
+
+API authorization
+
+Project and task API routes
+
+Login page behavior
+
+Task update version-conflict handling
+
+Backend
+
+Command: cd backend && npm test
+
+Result: 5 test files passed, 31 tests passed.
+
+Coverage areas:
+
+API integration
+
+API route behavior
+
+Pagination
+
+Job processing
+
+Rate limiting
+
+Build Verification
+
+Command
+
+Result
+
+Frontend npm run build
+
+Passed
+
+Backend npm run build
+
+Passed
+
+Docker Verification
+
+Six containers were running and reported healthy:
+
+Frontend
+
+Backend
+
+Analytics
+
+Nginx
+
+PostgreSQL
+
+Redis
+
+Verified locally:
+
+http://localhost:8080 returned HTTP 200.
+
+http://localhost:8080/api/v1/health returned success=true.
+
+This verifies local Docker deployment only, not public production deployment or HTTPS.
+
+Backup Verification
+
+A SQLite online backup was created and copied to the local backups directory. The isolated backup passed SQLite integrity validation.
+
+A destructive restore drill has not been verified.
+
+Testing Limitations
+
+Relevant API route-handler tests use mocked dependencies.
+
+Latest verified total excludes Python analytics and Playwright tests.
+
+Complete end-to-end testing against a public deployment has not been demonstrated.
+
+PostgreSQL and Redis containers are running, but SQLite remains the primary database.
+
+Passing automated tests does not prove every production failure scenario has been tested.
+
+Verification Date
+
+2 December 2026.
